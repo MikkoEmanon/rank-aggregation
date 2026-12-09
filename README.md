@@ -2,7 +2,7 @@
 
 A cute little tool for combining 2+ ranked lists into one consensus ranking. Like, for those who really like ranking stuff.
 
-**Try it:** https://MikkoEmanon.github.io/rankaggregation/
+**Try it:** https://mikkoemanon.github.io/rank-aggregation/
 
 ## Two modes
 
