@@ -79,6 +79,11 @@
       border: 1px solid var(--line);
     }
 
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary .chev { transition: transform .15s ease; }
+    details[open] > summary .chev { transform: rotate(90deg); }
+
     .subpanel {
       background-color: #0d0920;
       border: 1px solid var(--line);
@@ -146,7 +151,7 @@
           <span class="rounded-full bg-[#0b0716]/40 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#34d399] border border-[#34d399]/40">Tie-Filtered</span>
         </div>
         <div class="text-xs text-violet-100 mt-0.5">
-          Run Level-1 rules, prune exact ties, meta-aggregate surviving lists once on Level 2, and stop
+          Run Level-1 rules, prune exact ties, aggregate the survivors once on Level 2
         </div>
       </button>
     </div>
@@ -330,18 +335,15 @@
           <!-- MODE 2: TWO-LEVEL PROTOCOL OUTPUT -->
           <div id="protocol-view" class="hidden space-y-5">
 
-            <!-- Kendall Distance Convergence Strip (D0, D1, D2) -->
-            <div class="grid gap-3 sm:grid-cols-3" id="kendall-cards"></div>
-
-            <!-- Stopping Banner -->
+            <!-- Error-only banner (no surviving rules) -->
             <div id="stopping-banner"></div>
 
-            <!-- Final Level-2 Consensus Output -->
+            <!-- Final Level-2 Consensus Output (the answer comes first) -->
             <section class="rounded-2xl panel p-5 border-[#a78bfa]/50">
-              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[#33295a]">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="font-display text-xl sm:text-2xl font-bold text-[#f4f0ff]">Level-2 Consensus Output</h2>
+                    <h2 class="font-display text-2xl font-bold text-[#f4f0ff]">Level-2 Consensus</h2>
                     <span id="l2-agreement-badge" class="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-[#34d399]"></span>
                   </div>
                   <p id="l2-clarity-note" class="mt-1 text-xs text-[#b7abd8]"></p>
@@ -360,43 +362,64 @@
                 </div>
               </div>
 
-              <div id="final-pill-chain" class="mt-4 flex flex-wrap gap-2"></div>
-
-              <div class="mt-5 rounded-xl subpanel p-4">
-                <div class="text-xs font-bold uppercase tracking-wider text-[#38bdf8] mb-2.5">
-                  Level-2 Meta-Aggregators Over Surviving Strict Set S′
-                </div>
-                <div id="l2-methods-list" class="space-y-2"></div>
+              <!-- Same clean list as Mode 1 -->
+              <div class="mt-4 overflow-x-auto rounded-xl border border-[#33295a]">
+                <table class="w-full min-w-[360px] text-xs sm:text-sm">
+                  <thead>
+                    <tr class="bg-[#261c42] text-left text-[#b7abd8]">
+                      <th class="px-3.5 py-2.5 font-mono">Rank</th>
+                      <th class="px-3.5 py-2.5">Item</th>
+                      <th id="final-score-head" class="px-3.5 py-2.5 text-right font-mono">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody id="final-table-body" class="divide-y divide-[#33295a] bg-[#0d0920]"></tbody>
+                </table>
               </div>
 
-              <div class="mt-4 grid gap-3 md:grid-cols-2">
-                <div class="rounded-xl subpanel p-4">
-                  <div class="text-xs font-bold uppercase tracking-wider text-[#34d399]">Stable Prefix (100% Agreement in S′)</div>
-                  <p id="stable-prefix-text" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#b7abd8]"></p>
+              <!-- Compact dispersion strip -->
+              <div id="kendall-cards" class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"></div>
+
+              <!-- Diagnostics tucked away -->
+              <details class="mt-4 rounded-xl subpanel">
+                <summary class="flex cursor-pointer select-none items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#38bdf8] hover:text-[#7dd3fc]">
+                  <svg class="chev w-4 h-4 shrink-0 text-[#38bdf8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>Level-2 rules &amp; agreement details
+                </summary>
+                <div class="px-4 pb-4 space-y-4">
+                  <div id="l2-methods-list" class="space-y-2"></div>
+
+                  <div class="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <div class="text-xs font-bold uppercase tracking-wider text-[#34d399]">Stable Prefix</div>
+                      <p id="stable-prefix-text" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#b7abd8]"></p>
+                    </div>
+                    <div>
+                      <div class="text-xs font-bold uppercase tracking-wider text-[#fbbf24]">Unstable Swaps</div>
+                      <p id="unstable-swaps-text" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#b7abd8]"></p>
+                      <div id="unstable-swaps-pills" class="mt-2 flex flex-wrap gap-1.5"></div>
+                    </div>
+                  </div>
                 </div>
-                <div class="rounded-xl subpanel p-4">
-                  <div class="text-xs font-bold uppercase tracking-wider text-[#fbbf24]">Unstable Swaps Across S′</div>
-                  <p id="unstable-swaps-text" class="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#b7abd8]"></p>
-                  <div id="unstable-swaps-pills" class="mt-2 flex flex-wrap gap-1.5"></div>
-                </div>
-              </div>
+              </details>
             </section>
 
             <!-- Level-1 Surviving Strict Rankings -->
-            <section class="rounded-2xl panel p-5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 class="font-display text-xl font-bold text-[#f4f0ff]">Level 1 · Surviving Strict Rankings (S′)</h2>
-                  <p class="mt-0.5 text-xs text-[#b7abd8]">Tie-free total orders selected for Level-2 aggregation.</p>
+            <details class="rounded-2xl panel p-5">
+              <summary class="flex cursor-pointer select-none flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <svg class="chev w-4 h-4 shrink-0 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                  <div>
+                    <h2 class="font-display text-xl font-bold text-[#f4f0ff]">Level 1 · Surviving Strict Rankings (S′)</h2>
+                    <p class="mt-0.5 text-xs text-[#b7abd8]">Tie-free total orders selected for Level-2 aggregation.</p>
+                  </div>
                 </div>
                 <span id="l1-survivor-count" class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-[#34d399]"></span>
-              </div>
+              </summary>
 
               <div id="l1-survivors-list" class="mt-4 space-y-2"></div>
 
               <h3 class="mt-5 font-display text-sm font-bold uppercase tracking-wider text-[#a78bfa]">Equivalence Groups in S′</h3>
               <div id="l1-groups-list" class="mt-2.5 space-y-2"></div>
-            </section>
+            </details>
 
             <!-- Discarded Methods (Strict Tie-Only Pruning) -->
             <section class="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5">
@@ -414,11 +437,16 @@
             </section>
 
             <!-- Level 0 Effective Rankings -->
-            <section class="rounded-2xl panel p-5">
-              <h2 class="font-display text-lg font-bold text-[#f4f0ff]">Level 0 · Effective Input Lists</h2>
-              <p id="l0-effective-note" class="mt-0.5 text-xs text-[#8b7fb0]"></p>
+            <details class="rounded-2xl panel p-5">
+              <summary class="flex cursor-pointer select-none items-center gap-2.5">
+                <svg class="chev w-4 h-4 shrink-0 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                <div>
+                  <h2 class="font-display text-lg font-bold text-[#f4f0ff]">Level 0 · Effective Input Lists</h2>
+                  <p id="l0-effective-note" class="mt-0.5 text-xs text-[#8b7fb0]"></p>
+                </div>
+              </summary>
               <div id="l0-ballots-list" class="mt-3 space-y-2"></div>
-            </section>
+            </details>
 
           </div>
 
@@ -1456,84 +1484,83 @@
     }
 
     function renderProtocolView(parsed, analysis) {
-      const maxD = Math.max(analysis.D0, analysis.D1, analysis.D2, 1);
-      const cards = [
-        { label: 'D0 · Level-0 Lists', val: analysis.D0, note: 'Mean Kendall distance among input lists' },
-        { label: 'D1 · Level-1 Survivors (S′)', val: analysis.D1, note: 'Mean Kendall distance among tie-free rules' },
-        { label: 'D2 · Level-2 Meta-Rank', val: analysis.D2, note: 'Mean Kendall distance across Level-2 rules' }
+      // --- Compact Kendall dispersion strip ---
+      const dSteps = [
+        { key: 'D0', name: 'Input lists', val: analysis.D0 },
+        { key: 'D1', name: 'Level-1 survivors', val: analysis.D1 },
+        { key: 'D2', name: 'Level-2 rules', val: analysis.D2 }
       ];
+      const stopTip = 'The protocol stops at Level 2: S′ is derived deterministically from Level 0, so a Level 3 would add no new information.';
+      const statusTag = analysis.survivors.length === 0
+        ? ''
+        : analysis.converged
+        ? `<span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-semibold text-[#34d399]" title="${stopTip}">✓ Converged</span>`
+        : `<span class="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-semibold text-[#fbbf24]" title="${stopTip}">Partial agreement</span>`;
 
-      document.getElementById('kendall-cards').innerHTML = cards
-        .map(c => `
-          <div class="rounded-2xl panel p-4">
-            <div class="text-xs font-bold uppercase tracking-wider text-[#8b7fb0]">${c.label}</div>
-            <div class="font-display mt-1 text-3xl font-bold text-[#f4f0ff]">${c.val.toFixed(2)}</div>
-            <div class="mt-2 h-2 overflow-hidden rounded-full bg-[#261c42]">
-              <div class="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#38bdf8]" style="width: ${Math.max(4, (c.val / maxD) * 100)}%"></div>
-            </div>
-            <p class="mt-2 text-xs text-[#b7abd8]">${c.note}</p>
-          </div>
-        `)
-        .join('');
+      document.getElementById('kendall-cards').innerHTML =
+        `<span class="font-bold uppercase tracking-wider text-[#8b7fb0]" title="Mean pairwise Kendall distance. Lower means more agreement.">Kendall disagreement</span>` +
+        dSteps
+          .map(
+            (c, i) =>
+              `${i > 0 ? '<span class="text-[#8b7fb0]" aria-hidden="true">→</span>' : ''}` +
+              `<span class="inline-flex items-baseline gap-1.5" title="${c.name}"><span class="font-mono text-[11px] text-[#8b7fb0]">${c.key}</span><span class="font-display text-base font-bold text-[#f4f0ff]">${c.val.toFixed(2)}</span></span>`
+          )
+          .join('') +
+        statusTag;
 
+      // --- Error-only banner ---
       const banner = document.getElementById('stopping-banner');
-      if (analysis.survivors.length === 0) {
-        banner.innerHTML = `
-          <div class="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-200">
-            <strong>All selected Level-1 rules produced exact ties.</strong> Select additional rules under Level-2 Rule Selection or adjust the input lists.
-          </div>`;
-      } else if (analysis.converged) {
-        banner.innerHTML = `
-          <div class="rounded-2xl border-2 border-[#34d399]/70 bg-emerald-500/10 p-4 flex items-start gap-3">
-            <span class="text-[#34d399] font-bold text-lg leading-none mt-0.5">✓</span>
-            <div>
-              <div class="font-display text-base sm:text-lg font-bold text-[#34d399]">STOP AT LEVEL 2 — DO NOT ITERATE TO LEVEL 3</div>
-              <p class="mt-1 text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                Dispersion moves from <strong>D0 = ${analysis.D0.toFixed(2)}</strong> → <strong>D1 = ${analysis.D1.toFixed(2)}</strong> → <strong>D2 = ${analysis.D2.toFixed(2)}</strong>. Because S′ is derived deterministically from Level 0, further aggregation adds no new information.
-              </p>
-            </div>
-          </div>`;
-      } else {
-        banner.innerHTML = `
-          <div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-3">
-            <span class="text-[#fbbf24] font-bold text-lg leading-none mt-0.5">!</span>
-            <div>
-              <div class="font-display text-base font-bold text-[#fbbf24]">PARTIAL AGREEMENT — STOP AT LEVEL 2</div>
-              <p class="mt-1 text-xs sm:text-sm text-amber-100/90 leading-relaxed">
-                Some pairs still split across Level-1 rules (D0 = ${analysis.D0.toFixed(2)}, D1 = ${analysis.D1.toFixed(2)}, D2 = ${analysis.D2.toFixed(2)}). Inspect the unstable swaps below, and stop at Level 2.
-              </p>
-            </div>
-          </div>`;
-      }
+      banner.innerHTML = analysis.survivors.length === 0
+        ? `<div class="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-200">
+             <strong>All selected Level-1 rules produced exact ties.</strong> Select additional rules under Level-2 Rule Selection or adjust the input lists.
+           </div>`
+        : '';
 
-      const pillChain = document.getElementById('final-pill-chain');
+      // --- Final consensus table (same look as Mode 1) ---
+      const finalBody = document.getElementById('final-table-body');
       const l2Badge = document.getElementById('l2-agreement-badge');
       const l2Note = document.getElementById('l2-clarity-note');
+      const primary = analysis.primaryL2Result;
 
       if (analysis.finalRanking.length > 0) {
         const strictL2 = analysis.level2Methods.filter(m => !m.hasTie);
         const distinctL2 = new Set(strictL2.map(m => m.ranking.join(' > ')));
+        const unanimous = distinctL2.size === 1;
 
-        l2Badge.textContent =
-          distinctL2.size === 1
-            ? `Unanimous across ${strictL2.length} Level-2 rules`
-            : `${distinctL2.size} distinct Level-2 variants`;
+        l2Badge.textContent = unanimous
+          ? `Unanimous across ${strictL2.length} Level-2 rules`
+          : `${distinctL2.size} distinct Level-2 variants`;
+        l2Badge.className = unanimous
+          ? 'inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-[#34d399]'
+          : 'inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-[#fbbf24]';
 
-        l2Note.innerHTML = `Derived directly from <strong>${escapeHtml(analysis.primaryL2Result.displayName)}</strong> over surviving Level-1 rankings (${state.weightingMode === 'equal_family' ? 'Equal Family Weighting' : 'Equal Method Weighting'}).`;
+        l2Note.innerHTML =
+          `<strong>${escapeHtml(primary.displayName)}</strong> over ${analysis.survivors.length} surviving Level-1 ranking${analysis.survivors.length === 1 ? '' : 's'} · ` +
+          `${state.weightingMode === 'equal_family' ? 'Equal Family' : 'Equal Method'} weighting` +
+          (primary.hasTie ? ` · <span class="text-[#fb7185] font-semibold">exact tie in this rule, try another primary</span>` : '');
 
-        pillChain.innerHTML = analysis.finalRanking
-          .map(
-            (item, idx) => `
-            <span class="inline-flex items-center gap-2 rounded-xl border border-[#a78bfa]/40 bg-[#a78bfa]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#f4f0ff]">
-              <span class="font-mono text-[#a78bfa] font-bold">${idx + 1}</span>
-              <span>${escapeHtml(item)}</span>
-            </span>`
-          )
+        document.getElementById('final-score-head').textContent = 'Score';
+
+        finalBody.innerHTML = analysis.finalRanking
+          .map((item, idx) => {
+            const val = primary.scores[item];
+            const prevTied = idx > 0 && Math.abs(primary.scores[analysis.finalRanking[idx - 1]] - val) <= 1e-8;
+            const nextTied = idx < analysis.finalRanking.length - 1 && Math.abs(primary.scores[analysis.finalRanking[idx + 1]] - val) <= 1e-8;
+            const isTied = prevTied || nextTied;
+            return `
+              <tr class="${isTied ? 'bg-rose-500/10' : 'hover:bg-[#151027]'}">
+                <td class="px-3.5 py-2.5 font-mono font-bold text-[#a78bfa]">
+                  #${idx + 1} ${isTied ? '<span class="ml-1 text-[10px] text-[#fb7185]">(TIE)</span>' : ''}
+                </td>
+                <td class="px-3.5 py-2.5 font-semibold text-[#f4f0ff]">${escapeHtml(item)}</td>
+                <td class="px-3.5 py-2.5 text-right font-mono text-[#b7abd8]">${typeof val === 'number' ? val.toFixed(4) : '—'}</td>
+              </tr>`;
+          })
           .join('');
       } else {
         l2Badge.textContent = 'No Level-2 output';
         l2Note.textContent = '';
-        pillChain.innerHTML = '';
+        finalBody.innerHTML = '';
       }
 
       document.getElementById('l2-methods-list').innerHTML = analysis.level2Methods
