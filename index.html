@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ultimate Meta-Rank Aggregation</title>
+  <!-- Note: the Tailwind CDN build is intended for prototyping; it is fine for this page but logs a console warning. -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -93,7 +94,7 @@
 <body class="min-h-screen flex flex-col antialiased overflow-x-clip">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
 
   <div class="mx-auto w-full max-w-[1440px] px-3 sm:px-5 lg:px-8 pb-12 flex-1">
 
@@ -192,7 +193,7 @@
           </div>
         </section>
 
-        <!-- 2. Input Rankings Area (Directly Underneath List Matching Policy / Mode 1 Rule Selector) -->
+        <!-- 2. Input Rankings Area -->
         <section class="rounded-2xl panel p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-display text-base font-bold text-[#f4f0ff]">Ranked Lists Input</h2>
@@ -202,7 +203,7 @@
           </div>
 
           <p class="mt-1.5 text-xs leading-relaxed text-[#b7abd8]">
-            Type or paste one ranking per line using <span class="font-mono text-[#e9d5ff]">Source: Item 1 &gt; Item 2 &gt; Item 3</span> or commas, or paste blank-line separated lists.
+            One ranking per line: <span class="font-mono text-[#e9d5ff]">Source: Item 1 &gt; Item 2 &gt; Item 3</span> (or commas when no <span class="font-mono text-[#e9d5ff]">&gt;</span> is used), or paste one item per line with blank lines between lists. Item names are matched ignoring case and extra spaces.
           </p>
 
           <!-- Empty by default; greyed-out HTML placeholder disappears immediately when typing -->
@@ -227,14 +228,31 @@
             </button>
           </div>
 
+          <p id="dirty-note" class="hidden mt-2 text-[11px] text-[#fbbf24]">Edited since the last run. Click Parse &amp; Run (or press Ctrl/⌘ + Enter) to apply.</p>
+
           <div id="parse-error-box" class="hidden mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200 leading-relaxed"></div>
 
-          <!-- Mode 2 Only: Level-2 Rule Selection (replaces ambiguous "Level-1 Candidate Pool" label) -->
+          <!-- Parameters used by both modes -->
+          <div class="mt-4 pt-4 border-t border-[#33295a]">
+            <div class="text-xs font-bold uppercase tracking-wider text-[#38bdf8]">Parameters</div>
+            <div class="mt-2 grid grid-cols-2 gap-2.5">
+              <label class="text-[11px] font-semibold text-[#b7abd8]">
+                RRF k
+                <input id="param-rrf-k" type="number" value="60" min="0" max="1000" class="mt-1 w-full rounded-lg border border-[#33295a] bg-[#0d0920] px-2.5 py-1.5 font-mono text-xs text-[#f4f0ff] outline-none focus:border-[#a78bfa]" />
+              </label>
+              <label class="text-[11px] font-semibold text-[#b7abd8]">
+                Damping (MC4 / Rank Centrality)
+                <input id="param-damping" type="number" value="0.85" min="0.01" max="0.99" step="0.01" class="mt-1 w-full rounded-lg border border-[#33295a] bg-[#0d0920] px-2.5 py-1.5 font-mono text-xs text-[#f4f0ff] outline-none focus:border-[#a78bfa]" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Mode 2 Only: choose which Level-1 rules feed Level 2 -->
           <div id="protocol-controls-card" class="hidden mt-4 pt-4 border-t border-[#33295a]">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-[#38bdf8]">Level-2 Rule Selection</div>
-                <p class="text-[11px] text-[#8b7fb0] mt-0.5">Choose which Level-1 rules are eligible to feed Level 2 after tie pruning.</p>
+                <div class="text-xs font-bold uppercase tracking-wider text-[#38bdf8]">Level-1 Rules Feeding Level 2</div>
+                <p class="text-[11px] text-[#8b7fb0] mt-0.5">Selected rules run on Level 1; those with exact ties are pruned, the survivors are aggregated on Level 2.</p>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <button id="btn-select-all-rules" type="button" class="text-[11px] font-semibold text-[#34d399] hover:underline">Select All</button>
@@ -243,18 +261,7 @@
               </div>
             </div>
 
-            <div id="method-checkboxes" class="mt-2.5 flex flex-wrap gap-1.5"></div>
-
-            <div class="mt-3.5 grid grid-cols-2 gap-2.5">
-              <label class="text-[11px] font-semibold text-[#b7abd8]">
-                RRF k
-                <input id="param-rrf-k" type="number" value="60" min="0" max="1000" class="mt-1 w-full rounded-lg border border-[#33295a] bg-[#0d0920] px-2.5 py-1.5 font-mono text-xs text-[#f4f0ff] outline-none focus:border-[#a78bfa]" />
-              </label>
-              <label class="text-[11px] font-semibold text-[#b7abd8]">
-                MC4 Damping
-                <input id="param-damping" type="number" value="0.85" min="0.01" max="0.99" step="0.01" class="mt-1 w-full rounded-lg border border-[#33295a] bg-[#0d0920] px-2.5 py-1.5 font-mono text-xs text-[#f4f0ff] outline-none focus:border-[#a78bfa]" />
-              </label>
-            </div>
+            <div id="method-checkboxes" class="mt-2.5 space-y-2.5"></div>
 
             <button id="btn-run-protocol" type="button" class="mt-3.5 w-full rounded-xl bg-gradient-to-r from-[#8b5cf6] to-[#0ea5e9] hover:brightness-110 px-4 py-2.5 font-display text-xs sm:text-sm font-bold text-white shadow-lg transition">
               Run Two-Level Protocol
@@ -265,7 +272,7 @@
         <!-- 3. Saved Experiments -->
         <section class="rounded-2xl panel p-4 sm:p-5">
           <h2 class="font-display text-base font-bold text-[#f4f0ff]">Saved Experiments</h2>
-          <p class="mt-1 text-xs text-[#8b7fb0]">Stored locally in your browser.</p>
+          <p class="mt-1 text-xs text-[#8b7fb0]">Stored locally in your browser (lists, policy, mode, rules and parameters).</p>
           <div class="mt-3 flex gap-2">
             <input id="save-name" type="text" placeholder="Experiment label" aria-label="Experiment label" class="min-w-0 flex-1 rounded-lg border border-[#33295a] bg-[#0d0920] px-3 py-2 text-xs text-[#f4f0ff] placeholder-[#8b7fb0]/65 outline-none focus:border-[#a78bfa]" />
             <button id="btn-save-exp" type="button" class="shrink-0 rounded-lg bg-[#f4f0ff] hover:bg-white px-3.5 py-2 text-xs font-bold text-[#0b0716] transition">
@@ -275,7 +282,7 @@
           <div id="saved-list" class="mt-3 space-y-2"></div>
         </section>
 
-        <!-- 4. Example Preset for Illustration (Bottom of Left Column) -->
+        <!-- 4. Example Preset for Illustration -->
         <section class="rounded-2xl panel p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2 mb-1">
             <h2 class="font-display text-base font-bold text-[#f4f0ff]">Example Preset for Illustration</h2>
@@ -315,10 +322,10 @@
 
         <!-- Workspace Tabs -->
         <div class="flex flex-wrap gap-1.5 rounded-2xl panel p-1.5" role="tablist" aria-label="Workspace Views">
-          <button type="button" data-tab="results" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8b5cf6] text-white">Results</button>
-          <button type="button" data-tab="matrix" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">Pairwise Matrix</button>
-          <button type="button" data-tab="how" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">How It Works</button>
-          <button type="button" data-tab="math" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">Math Reference</button>
+          <button type="button" role="tab" data-tab="results" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8b5cf6] text-white">Results</button>
+          <button type="button" role="tab" data-tab="matrix" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">Pairwise Matrix</button>
+          <button type="button" role="tab" data-tab="how" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">How It Works</button>
+          <button type="button" role="tab" data-tab="math" class="nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]">Math Reference</button>
         </div>
 
         <!-- TAB 1: RESULTS -->
@@ -351,8 +358,8 @@
 
                 <div class="flex flex-wrap items-center gap-2 self-start">
                   <div class="inline-flex rounded-xl subpanel p-1">
-                    <button id="w-mode-method" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#261c42] text-[#f4f0ff]">Equal Method</button>
-                    <button id="w-mode-family" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8b7fb0] hover:text-[#f4f0ff]" title="Equal weight across Positional, Pairwise, and Spectral families">Equal Family</button>
+                    <button id="w-mode-method" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#261c42] text-[#f4f0ff]" title="Every surviving rule gets the same weight">Equal Method</button>
+                    <button id="w-mode-family" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8b7fb0] hover:text-[#f4f0ff]" title="Equal total weight for each rule family (Positional, Pairwise, Sequential, Model-based, Spectral); weight is split among the surviving rules of each family">Equal Family</button>
                   </div>
                   <select id="l2-primary-rule" aria-label="Primary Level-2 Meta-Rule" class="rounded-xl border border-[#33295a] bg-[#0d0920] px-3 py-2 text-xs font-semibold text-[#f4f0ff] outline-none focus:border-[#a78bfa]">
                     <option value="borda">Primary: Borda(S′)</option>
@@ -431,7 +438,7 @@
                       <span class="text-[#fb7185]">✕</span>
                       <span>Discarded Methods (Exact Ties Only)</span>
                     </h2>
-                    <p class="mt-0.5 text-xs text-[#b7abd8]">Discarded solely when tied primary scores prevent a strict linear ranking.</p>
+                    <p class="mt-0.5 text-xs text-[#b7abd8]">Discarded solely when a tie prevents a strict linear ranking.</p>
                   </div>
                 </div>
                 <span id="l1-discarded-count" class="rounded-full border border-rose-500/30 bg-rose-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#fb7185]"></span>
@@ -464,6 +471,7 @@
               <p id="single-desc" class="mt-1.5 text-xs sm:text-sm text-[#b7abd8] leading-relaxed"></p>
 
               <div id="single-tie-banner" class="hidden mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200"></div>
+              <div id="single-note" class="hidden mt-3 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-200"></div>
 
               <div class="mt-4 overflow-x-auto rounded-xl border border-[#33295a]">
                 <table class="w-full min-w-[360px] text-xs sm:text-sm">
@@ -471,12 +479,20 @@
                     <tr class="bg-[#261c42] text-left text-[#b7abd8]">
                       <th class="px-3.5 py-2.5 font-mono">Rank</th>
                       <th class="px-3.5 py-2.5">Item</th>
-                      <th class="px-3.5 py-2.5 text-right font-mono">Score</th>
+                      <th id="single-score-head" class="px-3.5 py-2.5 text-right font-mono">Score</th>
                     </tr>
                   </thead>
                   <tbody id="single-table-body" class="divide-y divide-[#33295a] bg-[#0d0920]"></tbody>
                 </table>
               </div>
+
+              <!-- Elimination trace for sequential rules -->
+              <details id="single-trace-wrap" class="hidden mt-4 rounded-xl subpanel">
+                <summary class="flex cursor-pointer select-none items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#38bdf8] hover:text-[#7dd3fc]">
+                  <svg class="chev w-4 h-4 shrink-0 text-[#38bdf8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>Round-by-round elimination trace
+                </summary>
+                <div id="single-trace-body" class="px-4 pb-4 space-y-2"></div>
+              </details>
             </section>
           </div>
 
@@ -510,19 +526,41 @@
             <div class="rounded-xl border border-[#a78bfa]/40 bg-[#a78bfa]/10 p-4">
               <div class="font-bold text-sm text-[#f4f0ff]">Level 0 · Input Lists &amp; Domain Policy</div>
               <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
-                Start with raw rankings. Select <strong>Strict</strong>, <strong>Union</strong> (unranked items get 0 in positional sums, rank <em>m+1</em> in Mean/Median, and lose head-to-head to ranked items), or <strong>Intersection</strong>. Measure baseline Kendall dispersion D0.
+                Start with raw rankings (only orderings are needed; no scores are ever entered). Select <strong>Strict</strong>, <strong>Union</strong> (unranked items get 0 in point-based sums, rank <em>m+1</em> in Mean/Median, lose head-to-head to ranked items, never receive first-place votes, and count as tied-for-last in Coombs) or <strong>Intersection</strong>. Measure baseline Kendall dispersion D0.
               </p>
             </div>
             <div class="rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/10 p-4">
               <div class="font-bold text-sm text-[#f4f0ff]">Level 1 · Multi-Rule Evaluation &amp; Tie-Only Pruning</div>
               <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
-                Run the selected rules on Level 0. Discard only rules where tied primary scores make a strict linear ranking impossible. Keep all tie-free total orders as S′ and measure D1.
+                Run the selected rules on Level 0. Discard only rules where a tie makes a strict linear ranking impossible. Keep all tie-free total orders as S′ and measure D1.
               </p>
             </div>
             <div class="rounded-xl border border-[#34d399]/40 bg-[#34d399]/10 p-4">
               <div class="font-bold text-sm text-[#f4f0ff]">Level 2 · Meta-Aggregation Over S′ &amp; Stop</div>
               <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
                 Aggregate S′ once more using Borda(S′), RRF(S′), and Copeland(S′), measuring D2. Stop at Level 2: S′ is a deterministic function of Level 0, so going to Level 3 adds no new evidence and only amplifies whichever rule family has more members.
+              </p>
+            </div>
+          </section>
+
+          <section class="rounded-2xl panel p-5 space-y-3">
+            <h2 class="font-display text-xl font-bold text-[#f4f0ff]">Rule families</h2>
+            <div class="rounded-xl subpanel p-4">
+              <div class="font-bold text-sm text-[#f4f0ff]">Sequential (IRV, Coombs, Nanson, Baldwin)</div>
+              <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
+                These rules eliminate candidates round by round. A full ranking is built by <strong>peeling</strong>: the winner becomes rank 1, is removed, and the rule is re-run on the rest. Ties at an elimination step are handled with <strong>parallel-universe tie-breaking</strong>: every tied candidate is tried in its own branch, and the rule is reported as tied only if different branches produce different winners. A tie that never changes the outcome (for example several candidates with zero first-place votes in IRV) is harmless and ignored. IRV and Coombs use only first-place / last-place counts; Nanson and Baldwin recompute Borda points on the remaining candidates each round. The Mode 1 view shows the full elimination trace.
+              </p>
+            </div>
+            <div class="rounded-xl subpanel p-4">
+              <div class="font-bold text-sm text-[#f4f0ff]">Model-based (Bradley–Terry–Luce, Plackett–Luce)</div>
+              <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
+                These fit a latent strength γ for every item by maximum likelihood. A small phantom-item prior (a half-win and half-loss against an average item) keeps the estimates finite when some item wins every comparison, which is common with few lists. Bradley–Terry–Luce is fitted from the pairwise matrix; Plackett–Luce models each whole (possibly partial) list directly and is the better-founded of the two for ranked-list input.
+              </p>
+            </div>
+            <div class="rounded-xl subpanel p-4">
+              <div class="font-bold text-sm text-[#f4f0ff]">Spectral (MC4, Rank Centrality)</div>
+              <p class="mt-1 text-xs sm:text-sm text-[#b7abd8]">
+                Both rank items by the stationary distribution of a Markov chain. MC4 moves to an item only if a majority prefers it; Rank Centrality moves in proportion to the share of lists preferring it, which approximates Bradley–Terry–Luce spectrally. Expect them to correlate with the model-based rules.
               </p>
             </div>
           </section>
@@ -557,9 +595,9 @@
   </div>
 
   <script>
-    /**
-     * Metal subgenre illustration presets (never loaded automatically on startup).
-     */
+    /* =====================================================================
+     * Presets
+     * ===================================================================== */
     const PRESETS = {
       metal_complete: [
         'Rank 1: Black Metal > Folk Metal > Death Metal > Thrash Metal > Doom Metal > Progressive Metal > Heavy Metal > Metalcore > Psychedelic Metal > Glam Metal',
@@ -576,90 +614,101 @@
       ].join('\n\n')
     };
 
+    /* =====================================================================
+     * Method catalogue
+     * ===================================================================== */
+    const FAMILY_ORDER = ['Positional', 'Pairwise', 'Sequential', 'Model-based', 'Spectral'];
+
     const METHOD_DEFINITIONS = [
       {
-        id: 'borda',
-        name: 'Borda Count',
-        short: 'Borda',
-        family: 'Positional',
+        id: 'borda', name: 'Borda Count', short: 'Borda', family: 'Positional',
         formula: 'Score(x) = Σ_v (m − rank_v(x))  [0 if unranked in Union]',
         desc: 'Assigns m points for 1st place down to 1 point for m-th place (0 when omitted in Union mode).'
       },
       {
-        id: 'rrf',
-        name: 'Reciprocal Rank Fusion',
-        short: 'RRF',
-        family: 'Positional',
+        id: 'rrf', name: 'Reciprocal Rank Fusion', short: 'RRF', family: 'Positional',
         formula: 'Score(x) = Σ_v 1 / (k + rank_v(x) + 1)  [0 if unranked]',
         desc: 'Reciprocal rank fusion score rewarding top positions while smoothing lower-rank differences.'
       },
       {
-        id: 'dowdall',
-        name: 'Dowdall System',
-        short: 'Dowdall',
-        family: 'Positional',
+        id: 'dowdall', name: 'Dowdall System', short: 'Dowdall', family: 'Positional',
         formula: 'Score(x) = Σ_v 1 / (rank_v(x) + 1)  [0 if unranked]',
         desc: 'Harmonic weights (1, 1/2, 1/3, ...) giving strong weight to top-ranked choices.'
       },
       {
-        id: 'mean',
-        name: 'Mean Rank',
-        short: 'Mean Rank',
-        family: 'Positional',
+        id: 'mean', name: 'Mean Rank', short: 'Mean Rank', family: 'Positional',
         formula: 'MeanRank(x) = (1 / n) Σ_v rank1_v(x)  [unranked = m + 1; lower wins]',
         desc: 'Arithmetic average 1-based rank across lists; omitted items in Union mode receive rank m + 1.'
       },
       {
-        id: 'median',
-        name: 'Median Rank',
-        short: 'Median Rank',
-        family: 'Positional',
+        id: 'median', name: 'Median Rank', short: 'Median Rank', family: 'Positional',
         formula: 'MedianRank(x) = median_v(rank1_v(x))  [unranked = m + 1; lower wins]',
         desc: 'Median 1-based rank across lists; frequently yields exact ties that are pruned in Mode 2.'
       },
       {
-        id: 'copeland',
-        name: "Copeland's Method",
-        short: 'Copeland',
-        family: 'Pairwise',
+        id: 'copeland', name: "Copeland's Method", short: 'Copeland', family: 'Pairwise',
         formula: 'Score(x) = Head-to-Head Wins − Losses',
         desc: 'Net head-to-head victories across all pairs; produces exact ties under cycles or balanced splits.'
       },
       {
-        id: 'schulze',
-        name: 'Schulze Method',
-        short: 'Schulze',
-        family: 'Pairwise',
+        id: 'schulze', name: 'Schulze Method', short: 'Schulze', family: 'Pairwise',
         formula: 'p[A,B] = max over paths of min W[u,v]',
         desc: 'Computes strongest indirect beatpaths using Floyd–Warshall max–min dynamic programming.'
       },
       {
-        id: 'rankedPairs',
-        name: 'Ranked Pairs (Tideman)',
-        short: 'Ranked Pairs',
-        family: 'Pairwise',
+        id: 'rankedPairs', name: 'Ranked Pairs (Tideman)', short: 'Ranked Pairs', family: 'Pairwise',
         formula: 'Sort W[A,B] > W[B,A] by margin desc; lock acyclic pairs',
-        desc: 'Locks largest head-to-head victory margins in descending order without forming cycles.'
+        desc: 'Locks largest head-to-head victory margins in descending order without forming cycles. Equal-margin pairs have no canonical order, so the rule is reported as tied if different locking orders (sampled) change the result.'
       },
       {
-        id: 'kemeny',
-        name: 'Kemeny-Young',
-        short: 'Kemeny-Young',
-        family: 'Pairwise',
+        id: 'kemeny', name: 'Kemeny-Young', short: 'Kemeny-Young', family: 'Pairwise',
         formula: 'argmin_π Σ_v KendallTau(π, r_v)',
-        desc: 'Minimizes total pairwise Kendall tau disagreements across all input rankings.'
+        desc: 'Minimizes total pairwise Kendall tau disagreements across all input rankings. Exact (Held–Karp) for up to 12 items; above that a local-search heuristic is used and labeled as such.'
       },
       {
-        id: 'mc4',
-        name: 'MC4 Markov Chain',
-        short: 'MC4',
-        family: 'Spectral',
-        formula: 'Stationary distribution π of damped pairwise transition matrix',
-        desc: 'Models transitions from lower-ranked to higher-ranked items proportional to pairwise preference.'
+        id: 'irv', name: 'Instant-Runoff (IRV / Hare)', short: 'IRV', family: 'Sequential',
+        formula: 'Repeat: eliminate fewest first-place votes, transfer ballots; majority of continuing ballots wins',
+        desc: 'Ballots count for their highest-ranked remaining item; ballots with no remaining item exhaust. Full ranking by repeated winner peeling. Ties at elimination use parallel-universe tie-breaking (tied only if the winner can change).'
+      },
+      {
+        id: 'coombs', name: 'Coombs Method', short: 'Coombs', family: 'Sequential',
+        formula: 'Repeat: if some item has a first-place majority it wins; else eliminate the item ranked last by most voters',
+        desc: 'Eliminates the most-despised candidate each round. In Union mode, items a list omits count as tied for last on that list (weight split equally). Full ranking by winner peeling with parallel-universe tie-breaking.'
+      },
+      {
+        id: 'nanson', name: 'Nanson Method', short: 'Nanson', family: 'Sequential',
+        formula: 'Repeat: recompute Borda on remaining items; eliminate all items strictly below the average',
+        desc: 'Batch-eliminating Borda runoff; always elects the Condorcet winner when one exists. If all remaining items have equal Borda scores they are tied. Full ranking by winner peeling.'
+      },
+      {
+        id: 'baldwin', name: 'Baldwin Method', short: 'Baldwin', family: 'Sequential',
+        formula: 'Repeat: recompute Borda on remaining items; eliminate the single lowest',
+        desc: 'One-at-a-time Borda runoff; Condorcet-consistent. Tied lowest scores branch (parallel-universe tie-breaking). Full ranking by winner peeling.'
+      },
+      {
+        id: 'btl', name: 'Bradley–Terry–Luce', short: 'BTL', family: 'Model-based',
+        formula: 'P(i ≻ j) = γᵢ / (γᵢ + γⱼ);  γ = MLE via MM iterations, phantom-item prior',
+        desc: 'Fits latent item strengths to the pairwise preference counts. A half-win/half-loss prior against an average phantom item keeps strengths finite for unanimous winners. Scores are strengths normalized to sum to 1.'
+      },
+      {
+        id: 'pl', name: 'Plackett–Luce', short: 'Plackett–Luce', family: 'Model-based',
+        formula: 'P(list) = Π_t γ_{r_t} / Σ_{s ≥ t} γ_{r_s}  (items omitted by a list rank below its last item)',
+        desc: 'Fits latent strengths to whole ranked lists by maximum likelihood (MM algorithm, phantom-item prior). Handles partial lists natively. Scores are strengths normalized to sum to 1.'
+      },
+      {
+        id: 'mc4', name: 'MC4 Markov Chain', short: 'MC4', family: 'Spectral',
+        formula: 'From i, pick j uniformly; move if a majority prefers j to i. Rank by the stationary distribution π (damped)',
+        desc: 'Dwork et al. MC4: transitions follow majority preference only. Ties are exact only for perfectly symmetric profiles.'
+      },
+      {
+        id: 'rankCentrality', name: 'Rank Centrality', short: 'Rank Centrality', family: 'Spectral',
+        formula: 'P(i→j) = (share of comparisons where j beat i) / (m − 1); rank by stationary distribution π (damped)',
+        desc: 'Negahban et al.: a spectral approximation to the Bradley–Terry–Luce model, with transitions proportional to the share of lists preferring the target item.'
       }
     ];
 
     const STORAGE_KEY = 'two_level_metarank_experiments_v1';
+    const EPS = 1e-9;
 
     const state = {
       mode: 'single',            // 'single' | 'protocol'
@@ -671,10 +720,14 @@
       rrfK: 60,
       damping: 0.85,
       includedMethods: Object.fromEntries(METHOD_DEFINITIONS.map(m => [m.id, true])),
+      rawInput: '',              // text committed by Parse & Run (the textarea may hold uncommitted edits)
       parsed: null,
       analysis: null
     };
 
+    /* =====================================================================
+     * Small utilities
+     * ===================================================================== */
     function showToast(message, tone = 'info') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
@@ -704,23 +757,53 @@
     }
 
     function copyToClipboard(text, successMsg) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast(successMsg, 'good');
-      } catch {
-        showToast('Clipboard copy is not available in this browser context.', 'bad');
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        document.body.removeChild(ta);
+        showToast(ok ? successMsg : 'Copy failed: your browser blocked clipboard access.', ok ? 'good' : 'bad');
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'good'), fallback);
+      } else {
+        fallback();
       }
-      document.body.removeChild(ta);
+    }
+
+    // Null-prototype dictionary so item names like "constructor" or "__proto__" are safe keys.
+    const nul = () => Object.create(null);
+
+    function fmtNum(v) {
+      return Number.isInteger(v) ? String(v) : (Math.round(v * 100) / 100).toString();
+    }
+
+    /* =====================================================================
+     * Parsing
+     * ===================================================================== */
+    function cleanItem(s) {
+      return s.normalize('NFC').replace(/\s+/g, ' ').trim();
+    }
+    function normKey(s) {
+      return cleanItem(s).toLowerCase();
+    }
+    function looksLikeLabel(prefix) {
+      const p = prefix.trim();
+      return /^(?:rank(?:ing)?s?|list|voter|ballot|source|judge|critic|poll|panel|survey|expert|user|respondent|reviewer)\b/i.test(p)
+        || /^[A-Za-z]{0,2}\s?#?\d+$/.test(p);
     }
 
     /**
      * Parses raw text input into voter rankings and applies the selected List Matching Policy.
+     * Inline format: "Label: A > B > C" (uses '>' as the only separator when any line has '>';
+     * otherwise commas, if every line has one). Block format: one item per line, blank line between lists.
+     * Item names are compared case-insensitively with whitespace collapsed.
      */
     function parseInputWithPolicy(rawText, policy) {
       const trimmed = (rawText || '').trim();
@@ -733,26 +816,38 @@
       }
 
       const lines = trimmed.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const hasInlineSep = lines.some(line => {
-        const colon = line.indexOf(':');
-        const body = colon > 0 && colon < 36 ? line.slice(colon + 1) : line;
-        return /[>,]/.test(body);
-      });
+      const useGt = lines.some(l => l.includes('>'));
+      const commaInline = !useGt && lines.length >= 2 && lines.every(l => l.includes(','));
+      const inlineMode = useGt || commaInline;
+      const sepRe = useGt ? />/ : /,/;
 
-      const rawVoters = [];
-      if (hasInlineSep) {
+      let rawVoters = [];
+      if (inlineMode) {
+        const colonOf = l => l.indexOf(':');
+        // A label is the text before the first colon, and it must not itself contain a separator
+        // (otherwise the colon belongs to an item name such as "Star Wars: A New Hope").
+        const hasLabelShape = l => {
+          const c = colonOf(l);
+          return c > 0 && c < 36 && !sepRe.test(l.slice(0, c)) && sepRe.test(l.slice(c + 1));
+        };
+        const prefixes = lines.map(l => (hasLabelShape(l) ? normKey(l.slice(0, colonOf(l))) : null));
+        // Treat every line as labelled only if all have a label and the labels differ from each other.
+        const allLabelled = prefixes.every(p => p !== null) && new Set(prefixes).size === prefixes.length;
         lines.forEach((line, idx) => {
           let label = `List ${idx + 1}`;
           let rest = line;
-          const colon = line.indexOf(':');
-          if (colon > 0 && colon < 36 && /[>,]/.test(line.slice(colon + 1))) {
-            label = line.slice(0, colon).trim() || label;
-            rest = line.slice(colon + 1).trim();
+          if (hasLabelShape(line)) {
+            const c = colonOf(line);
+            const prefix = line.slice(0, c);
+            // A colon only starts a label if every line has one or the prefix looks like a label,
+            // so item names such as "Star Wars: A New Hope" are not mistaken for labels.
+            if (allLabelled || looksLikeLabel(prefix)) {
+              label = prefix.trim() || label;
+              rest = line.slice(c + 1);
+            }
           }
-          const parts = rest.split(/[>,]/).map(s => s.trim()).filter(Boolean);
-          if (parts.length > 0) {
-            rawVoters.push({ label, ranking: parts });
-          }
+          const parts = rest.split(sepRe).map(cleanItem).filter(Boolean);
+          if (parts.length > 0) rawVoters.push({ label, ranking: parts });
         });
       } else {
         const blocks = trimmed.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
@@ -764,36 +859,42 @@
             label = blockLines[0].slice(0, -1).trim() || label;
             itemLines = blockLines.slice(1);
           }
+          // Strip list numbering/bullets only when followed by whitespace, so "7-Eleven" and "2001: ..." survive.
           const items = itemLines
-            .map(s => s.replace(/^(?:#?\d+[\.\)\:\-]\s*|[-•]\s*)/, '').trim())
+            .map(s => cleanItem(s.replace(/^(?:#?\d+\s*[.)\-–]\s+|#\d+\s+|[-•*]\s+)/, '')))
             .filter(Boolean);
-          if (items.length > 0) {
-            rawVoters.push({ label, ranking: items });
-          }
+          if (items.length > 0) rawVoters.push({ label, ranking: items });
         });
       }
+
+      // Canonicalize spellings (case/whitespace-insensitive); first-seen spelling is displayed.
+      const canon = new Map();
+      rawVoters = rawVoters.map(v => ({
+        label: v.label,
+        ranking: v.ranking.map(x => {
+          const k = normKey(x);
+          if (!canon.has(k)) canon.set(k, cleanItem(x));
+          return canon.get(k);
+        })
+      }));
 
       if (rawVoters.length < 2) {
         return {
           valid: false,
           isEmpty: false,
-          error: 'At least two ranked lists are required to compute an aggregate ranking.'
+          error: 'At least two ranked lists are required. In one-item-per-line format, separate lists with a blank line.'
         };
       }
 
       for (const voter of rawVoters) {
         if (voter.ranking.length < 2) {
-          return {
-            valid: false,
-            isEmpty: false,
-            error: `"${voter.label}" must contain at least 2 items.`
-          };
+          return { valid: false, isEmpty: false, error: `"${voter.label}" must contain at least 2 items.` };
         }
         if (new Set(voter.ranking).size !== voter.ranking.length) {
           return {
             valid: false,
             isEmpty: false,
-            error: `"${voter.label}" contains duplicate items. Each list must contain unique items.`
+            error: `"${voter.label}" contains duplicate items (names are compared ignoring case). Each list must contain unique items.`
           };
         }
       }
@@ -879,17 +980,19 @@
       };
     }
 
+    /* =====================================================================
+     * Core machinery
+     * ===================================================================== */
+
     /**
-     * Builds head-to-head pairwise win matrix W[a][b].
-     * Ranked items beat unranked items on the same list; two unranked items tie (0) on that list.
+     * Head-to-head win matrix W[a][b] (weighted number of lists ranking a above b).
+     * A ranked item beats an unranked one on the same list; two unranked items give no information.
      */
     function buildPairwiseMatrix(voters, items, weights = null) {
-      const W = {};
+      const W = nul();
       items.forEach(a => {
-        W[a] = {};
-        items.forEach(b => {
-          W[a][b] = 0;
-        });
+        W[a] = nul();
+        items.forEach(b => { W[a][b] = 0; });
       });
 
       voters.forEach((voter, idx) => {
@@ -901,11 +1004,8 @@
           for (let j = i + 1; j < items.length; j++) {
             const b = items[j];
             const pb = pos.has(b) ? pos.get(b) : Infinity;
-            if (pa < pb) {
-              W[a][b] += w;
-            } else if (pb < pa) {
-              W[b][a] += w;
-            }
+            if (pa < pb) W[a][b] += w;
+            else if (pb < pa) W[b][a] += w;
           }
         }
       });
@@ -914,7 +1014,8 @@
     }
 
     /**
-     * Checks whether primary scores contain exact ties that prevent a strict linear ranking.
+     * Detects exact ties between neighbouring scores of an already-sorted ranking.
+     * Returns the set of items involved in any tied group.
      */
     function checkExactScoreTies(sortedItems, scores, tolerance = 1e-9) {
       const tiedGroups = [];
@@ -924,325 +1025,767 @@
         while (j < sortedItems.length && Math.abs(scores[sortedItems[j]] - scores[sortedItems[i]]) <= tolerance) {
           j++;
         }
-        if (j - i > 1) {
-          tiedGroups.push(sortedItems.slice(i, j));
-        }
+        if (j - i > 1) tiedGroups.push(sortedItems.slice(i, j));
         i = j;
       }
 
-      if (tiedGroups.length === 0) {
-        return { hasTie: false, reason: null };
-      }
+      const tiedItems = new Set(tiedGroups.flat());
+      if (tiedGroups.length === 0) return { hasTie: false, reason: null, tiedItems };
 
       const firstGroup = tiedGroups[0].join(' = ');
       const extra = tiedGroups.length > 1 ? ` (+${tiedGroups.length - 1} more tied group${tiedGroups.length > 2 ? 's' : ''})` : '';
       return {
         hasTie: true,
-        reason: `Exact tie between [${firstGroup}] at score ${scores[tiedGroups[0][0]].toFixed(4)}${extra}`
+        reason: `Exact tie between [${firstGroup}] at score ${scores[tiedGroups[0][0]].toFixed(4)}${extra}`,
+        tiedItems
       };
     }
 
-    /**
-     * Computes all 10 rank aggregation methods over the effective voters and item universe.
-     */
-    function computeAllMethods(voters, items, options = {}) {
+    function scoreResult(order, scores, tol = 1e-9) {
+      const t = checkExactScoreTies(order, scores, tol);
+      return { ranking: order, scores, hasTie: t.hasTie, tieReason: t.reason, tiedItems: t.tiedItems };
+    }
+
+    function buildContext(voters, items, options = {}) {
       const m = items.length;
       const n = voters.length;
       const weights = options.weights || Array(n).fill(1);
       const totalWeight = weights.reduce((a, b) => a + b, 0);
-      const k = options.rrfK ?? 60;
-      const damping = options.damping ?? 0.85;
-
-      const rankMaps = voters.map(voter => {
-        const mp = new Map();
-        voter.ranking.forEach((x, idx) => mp.set(x, idx));
-        return mp;
+      const idxOf = new Map(items.map((x, i) => [x, i]));
+      const ranksIdx = voters.map(v => v.ranking.map(x => idxOf.get(x)));
+      const posIdx = ranksIdx.map(r => {
+        const p = new Int32Array(m).fill(-1);
+        r.forEach((ix, pos) => { p[ix] = pos; });
+        return p;
       });
-
+      const rankMaps = voters.map(v => new Map(v.ranking.map((x, i) => [x, i])));
       const W = buildPairwiseMatrix(voters, items, weights);
-
-      // 1. Borda Count (0 points if unranked in Union)
-      const bordaScores = {};
-      items.forEach(x => {
-        bordaScores[x] = rankMaps.reduce((sum, mp, vIdx) => {
-          if (!mp.has(x)) return sum;
-          return sum + weights[vIdx] * (m - mp.get(x));
-        }, 0);
-      });
-      const bordaOrder = [...items].sort((a, b) => bordaScores[b] - bordaScores[a]);
-      const bordaTie = checkExactScoreTies(bordaOrder, bordaScores);
-
-      // 2. RRF (0 if unranked in Union)
-      const rrfScores = {};
-      items.forEach(x => {
-        rrfScores[x] = rankMaps.reduce((sum, mp, vIdx) => {
-          if (!mp.has(x)) return sum;
-          return sum + weights[vIdx] * (1 / (k + mp.get(x) + 1));
-        }, 0);
-      });
-      const rrfOrder = [...items].sort((a, b) => rrfScores[b] - rrfScores[a]);
-      const rrfTie = checkExactScoreTies(rrfOrder, rrfScores);
-
-      // 3. Dowdall System (0 if unranked in Union)
-      const dowdallScores = {};
-      items.forEach(x => {
-        dowdallScores[x] = rankMaps.reduce((sum, mp, vIdx) => {
-          if (!mp.has(x)) return sum;
-          return sum + weights[vIdx] * (1 / (mp.get(x) + 1));
-        }, 0);
-      });
-      const dowdallOrder = [...items].sort((a, b) => dowdallScores[b] - dowdallScores[a]);
-      const dowdallTie = checkExactScoreTies(dowdallOrder, dowdallScores);
-
-      // 4. Mean Rank (unranked items receive worst-rank penalty m + 1; lower is better)
-      const meanScores = {};
-      items.forEach(x => {
-        const sumRank = rankMaps.reduce((sum, mp, vIdx) => {
-          const r1 = mp.has(x) ? mp.get(x) + 1 : m + 1;
-          return sum + weights[vIdx] * r1;
-        }, 0);
-        meanScores[x] = sumRank / totalWeight;
-      });
-      const meanOrder = [...items].sort((a, b) => meanScores[a] - meanScores[b]);
-      const meanTie = checkExactScoreTies(meanOrder, meanScores);
-
-      // 5. Median Rank (unranked items receive worst-rank penalty m + 1; lower is better)
-      const medianScores = {};
-      items.forEach(x => {
-        const entries = rankMaps
-          .map((mp, vIdx) => ({
-            r: mp.has(x) ? mp.get(x) + 1 : m + 1,
-            w: weights[vIdx]
-          }))
-          .sort((a, b) => a.r - b.r);
-
-        const half = totalWeight / 2;
-        let cum = 0;
-        let med = entries[entries.length - 1].r;
-        for (let i = 0; i < entries.length; i++) {
-          cum += entries[i].w;
-          if (Math.abs(cum - half) <= 1e-9 && i + 1 < entries.length) {
-            med = (entries[i].r + entries[i + 1].r) / 2;
-            break;
-          } else if (cum > half) {
-            med = entries[i].r;
-            break;
-          }
-        }
-        medianScores[x] = med;
-      });
-      const medianOrder = [...items].sort((a, b) => medianScores[a] - medianScores[b]);
-      const medianTie = checkExactScoreTies(medianOrder, medianScores);
-
-      // 6. Copeland (Head-to-head wins minus losses)
-      const copelandScores = {};
-      items.forEach(a => {
-        let wins = 0;
-        let losses = 0;
-        items.forEach(b => {
-          if (a === b) return;
-          if (W[a][b] > W[b][a] + 1e-9) wins++;
-          else if (W[b][a] > W[a][b] + 1e-9) losses++;
-        });
-        copelandScores[a] = wins - losses;
-      });
-      const copelandOrder = [...items].sort((a, b) => copelandScores[b] - copelandScores[a]);
-      const copelandTie = checkExactScoreTies(copelandOrder, copelandScores);
-
-      // 7. Schulze Widest Path (Floyd–Warshall max-min)
-      const P = Array.from({ length: m }, () => Array(m).fill(0));
-      for (let i = 0; i < m; i++) {
-        for (let j = 0; j < m; j++) {
-          if (i !== j && W[items[i]][items[j]] > W[items[j]][items[i]] + 1e-9) {
-            P[i][j] = W[items[i]][items[j]];
-          }
-        }
-      }
-      for (let kk = 0; kk < m; kk++) {
-        for (let i = 0; i < m; i++) {
-          if (i === kk) continue;
-          for (let j = 0; j < m; j++) {
-            if (j === kk || j === i) continue;
-            P[i][j] = Math.max(P[i][j], Math.min(P[i][kk], P[kk][j]));
-          }
-        }
-      }
-      const schulzeScores = {};
-      items.forEach((a, i) => {
-        let wins = 0;
-        for (let j = 0; j < m; j++) {
-          if (i !== j && P[i][j] > P[j][i] + 1e-9) wins++;
-        }
-        schulzeScores[a] = wins;
-      });
-      const schulzeOrder = [...items].sort((a, b) => schulzeScores[b] - schulzeScores[a]);
-      const schulzeTie = checkExactScoreTies(schulzeOrder, schulzeScores);
-
-      // 8. Ranked Pairs (Tideman)
-      const pairs = [];
-      for (let i = 0; i < m; i++) {
-        for (let j = 0; j < m; j++) {
-          if (i === j) continue;
-          const a = items[i];
-          const b = items[j];
-          if (W[a][b] > W[b][a] + 1e-9) {
-            pairs.push({ winner: i, loser: j, margin: W[a][b] - W[b][a], w: W[a][b] });
-          }
-        }
-      }
-      pairs.sort((a, b) => b.margin - a.margin || b.w - a.w);
-      const locked = Array.from({ length: m }, () => Array(m).fill(false));
-      const createsCycle = (from, to) => {
-        const seen = Array(m).fill(false);
-        const stack = [to];
-        while (stack.length) {
-          const cur = stack.pop();
-          if (cur === from) return true;
-          if (!seen[cur]) {
-            seen[cur] = true;
-            for (let nxt = 0; nxt < m; nxt++) {
-              if (locked[cur][nxt]) stack.push(nxt);
-            }
-          }
-        }
-        return false;
+      const Wn = items.map(a => items.map(b => W[a][b]));
+      return {
+        voters, items, m, n, weights, totalWeight, idxOf, ranksIdx, posIdx, rankMaps, W, Wn,
+        rrfK: options.rrfK ?? 60,
+        damping: options.damping ?? 0.85,
+        prior: 0.5 * totalWeight / n,   // pseudo-count (in ballot-weight units) for the phantom-item prior
+        P: null
       };
-      pairs.forEach(p => {
-        if (!createsCycle(p.winner, p.loser)) {
-          locked[p.winner][p.loser] = true;
-        }
-      });
-      const reach = locked.map(row => [...row]);
-      for (let kk = 0; kk < m; kk++) {
+    }
+
+    function stationaryDistribution(trans, m, damping) {
+      const damped = trans.map(row => row.map(v => damping * v + (1 - damping) / m));
+      let vec = Array(m).fill(1 / m);
+      for (let it = 0; it < 5000; it++) {
+        const next = Array(m).fill(0);
         for (let i = 0; i < m; i++) {
-          for (let j = 0; j < m; j++) {
-            if (reach[i][kk] && reach[kk][j]) reach[i][j] = true;
-          }
+          const vi = vec[i];
+          if (vi === 0) continue;
+          const row = damped[i];
+          for (let j = 0; j < m; j++) next[j] += vi * row[j];
         }
+        let diff = 0;
+        for (let j = 0; j < m; j++) diff = Math.max(diff, Math.abs(next[j] - vec[j]));
+        vec = next;
+        if (diff < 1e-15) break;
       }
-      const rpScores = {};
-      items.forEach((a, i) => {
-        let dom = 0;
-        for (let j = 0; j < m; j++) {
-          if (i !== j && reach[i][j]) dom++;
-        }
-        rpScores[a] = dom;
-      });
-      const rpOrder = [...items].sort((a, b) => rpScores[b] - rpScores[a]);
-      const rpTie = checkExactScoreTies(rpOrder, rpScores);
+      return vec;
+    }
 
-      // 9. Kemeny-Young (Exact Held-Karp DP for m <= 12, local swap refinement above)
-      let kemenyOrder = [];
-      const kemenyScores = {};
-      let kemenyTie = { hasTie: false, reason: null };
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
 
-      if (m <= 12) {
-        const size = 1 << m;
-        const dp = new Float64Array(size).fill(-1);
-        const parent = new Int8Array(size).fill(-1);
-        const ways = new Float64Array(size).fill(0);
-        dp[0] = 0;
-        ways[0] = 1;
+    /* ---------------------------------------------------------------------
+     * Sequential-elimination engine
+     * ---------------------------------------------------------------------
+     * A step function receives the sorted array of remaining item indices and returns either
+     *   { stop: [winners], tallies, unit, note }          -- winner(s) decided (several = a tie)
+     *   { options: [[batch], ...], tallies, unit, note }  -- alternative elimination batches
+     *                                                          (more than one option = tie)
+     * solveWinners explores every tie branch (parallel-universe tie-breaking) with memoization
+     * and returns Map(winnerIndex -> a representative elimination path).
+     */
+    const BUDGET = Symbol('branch-budget');
 
-        for (let mask = 0; mask < size; mask++) {
-          if (dp[mask] < 0) continue;
-          for (let nxt = 0; nxt < m; nxt++) {
-            if (mask & (1 << nxt)) continue;
-            let gain = 0;
-            for (let prev = 0; prev < m; prev++) {
-              if (mask & (1 << prev)) gain += W[items[prev]][items[nxt]];
-            }
-            const nextMask = mask | (1 << nxt);
-            const cand = dp[mask] + gain;
-            if (cand > dp[nextMask] + 1e-9) {
-              dp[nextMask] = cand;
-              parent[nextMask] = nxt;
-              ways[nextMask] = ways[mask];
-            } else if (Math.abs(cand - dp[nextMask]) <= 1e-9) {
-              ways[nextMask] += ways[mask];
+    function solveWinners(rem0, step, budget) {
+      const memo = new Map();
+      const rec = rem => {
+        const key = rem.join(',');
+        const hit = memo.get(key);
+        if (hit) return hit;
+        if (++budget.count > budget.limit) throw BUDGET;
+
+        const res = new Map();
+        if (rem.length === 1) {
+          res.set(rem[0], []);
+        } else {
+          const st = step(rem);
+          if (st.stop) {
+            const round = { tallies: st.tallies, unit: st.unit, eliminated: [], note: st.note };
+            st.stop.forEach(w => res.set(w, [round]));
+          } else {
+            for (const batch of st.options) {
+              const bs = new Set(batch);
+              const next = rem.filter(x => !bs.has(x));
+              const sub = rec(next);
+              const round = { tallies: st.tallies, unit: st.unit, eliminated: batch, note: st.note };
+              for (const [w, path] of sub) {
+                if (!res.has(w)) res.set(w, [round, ...path]);
+              }
             }
           }
         }
+        memo.set(key, res);
+        return res;
+      };
+      return rec(rem0);
+    }
 
-        const seq = [];
-        let curMask = size - 1;
-        while (curMask > 0) {
-          const chosen = parent[curMask];
-          seq.push(chosen);
-          curMask ^= (1 << chosen);
+    // Fallback when the branching budget is exhausted: follow the first option everywhere.
+    function greedyWinner(rem0, step) {
+      let rem = rem0.slice();
+      const path = [];
+      while (rem.length > 1) {
+        const st = step(rem);
+        if (st.stop) {
+          path.push({ tallies: st.tallies, unit: st.unit, eliminated: [], note: st.note });
+          return new Map([[st.stop[0], path]]);
         }
-        seq.reverse();
-        kemenyOrder = seq.map(idx => items[idx]);
-        kemenyOrder.forEach((x, pos) => {
-          kemenyScores[x] = m - pos;
+        const batch = st.options[0];
+        path.push({ tallies: st.tallies, unit: st.unit, eliminated: batch, note: st.note });
+        const bs = new Set(batch);
+        rem = rem.filter(x => !bs.has(x));
+      }
+      return new Map([[rem[0], path]]);
+    }
+
+    function runSequential(ctx, step) {
+      const { items, m } = ctx;
+      const budget = { count: 0, limit: 30000 };
+      let blown = false;
+      const tiedItems = new Set();
+      const tieNotes = [];
+      const order = [];
+      const display = nul();
+      const trace = [];
+
+      let rem = items.map((_, i) => i);
+      while (rem.length > 0) {
+        let winnersMap;
+        if (rem.length === 1) {
+          winnersMap = new Map([[rem[0], []]]);
+        } else if (blown) {
+          winnersMap = greedyWinner(rem, step);
+        } else {
+          try {
+            winnersMap = solveWinners(rem, step, budget);
+          } catch (e) {
+            if (e !== BUDGET) throw e;
+            blown = true;
+            winnersMap = greedyWinner(rem, step);
+          }
+        }
+
+        const winners = [...winnersMap.keys()].sort((a, b) => a - b);
+        const pick = winners[0];
+        const path = winnersMap.get(pick);
+        const rank = order.length + 1;
+        order.push(items[pick]);
+
+        const tiedNames = winners.map(w => items[w]);
+        if (winners.length > 1) {
+          tiedNames.forEach(x => tiedItems.add(x));
+          tieNotes.push(`rank ${rank}: ${tiedNames.join(' / ')}`);
+        }
+
+        const elimRounds = path.filter(r => r.eliminated.length > 0).length;
+        display[items[pick]] = winners.length > 1
+          ? 'tie'
+          : (path.length === 0 ? 'last standing' : `${elimRounds} elimination round${elimRounds === 1 ? '' : 's'}`);
+
+        trace.push({
+          rank,
+          winner: items[pick],
+          tied: winners.length > 1 ? tiedNames : [],
+          rounds: path.map(r => ({
+            tallies: r.tallies.map(([i, v]) => [items[i], v]),
+            unit: r.unit,
+            eliminated: r.eliminated.map(i => items[i]),
+            note: r.note
+          }))
         });
 
-        if (ways[size - 1] > 1) {
-          kemenyTie = {
-            hasTie: true,
-            reason: `Exact tie: ${ways[size - 1]} rankings achieve the identical maximum Kemeny agreement score (${dp[size - 1].toFixed(2)})`
+        rem = rem.filter(x => x !== pick);
+      }
+
+      if (blown) items.forEach(x => tiedItems.add(x));
+
+      const scores = nul();
+      order.forEach((x, pos) => { scores[x] = m - pos; });
+
+      let hasTie = tiedItems.size > 0;
+      let tieReason = null;
+      if (blown) {
+        tieReason = 'Tie-break branching exceeded the search limit; flagged conservatively as tied';
+      } else if (hasTie) {
+        tieReason = `Parallel-universe tie: different tie-breaks give different winners (${tieNotes[0]}${tieNotes.length > 1 ? `; +${tieNotes.length - 1} more` : ''})`;
+      }
+
+      return { ranking: order, scores, display, trace, hasTie, tieReason, tiedItems };
+    }
+
+    function firstPlaceTallies(ctx, rem) {
+      const { m, ranksIdx, weights } = ctx;
+      const inRem = new Uint8Array(m);
+      rem.forEach(i => { inRem[i] = 1; });
+      const t = new Float64Array(m);
+      let continuing = 0;
+      ranksIdx.forEach((r, v) => {
+        for (const i of r) {
+          if (inRem[i]) { t[i] += weights[v]; continuing += weights[v]; break; }
+        }
+      });
+      return { t, continuing, inRem };
+    }
+
+    function irvStep(ctx) {
+      return rem => {
+        const { t, continuing } = firstPlaceTallies(ctx, rem);
+        const tallies = rem.map(i => [i, t[i]]);
+        const unit = 'first-place votes';
+        const top = rem.reduce((b, i) => (t[i] > t[b] ? i : b), rem[0]);
+        if (continuing > 0 && t[top] > continuing / 2 + EPS) {
+          return { stop: [top], tallies, unit, note: 'majority of continuing ballots' };
+        }
+        const zeros = rem.filter(i => t[i] <= EPS);
+        if (zeros.length === rem.length) {
+          return { stop: rem.slice(), tallies, unit, note: 'all remaining ballots exhausted' };
+        }
+        if (zeros.length > 0) {
+          // Removing candidates with no votes transfers nothing, so their internal order cannot affect the winner.
+          return { options: [zeros], tallies, unit, note: 'zero-vote items eliminated together' };
+        }
+        const min = Math.min(...rem.map(i => t[i]));
+        return { options: rem.filter(i => t[i] <= min + EPS).map(i => [i]), tallies, unit };
+      };
+    }
+
+    function coombsStep(ctx) {
+      const { m, ranksIdx, posIdx, weights, totalWeight } = ctx;
+      return rem => {
+        const { t, inRem } = firstPlaceTallies(ctx, rem);
+        const top = rem.reduce((b, i) => (t[i] > t[b] ? i : b), rem[0]);
+        if (t[top] > totalWeight / 2 + EPS) {
+          return {
+            stop: [top],
+            tallies: rem.map(i => [i, t[i]]),
+            unit: 'first-place votes',
+            note: 'majority of first-place votes'
           };
         }
-      } else {
-        kemenyOrder = [...bordaOrder];
-        let improved = true;
-        while (improved) {
-          improved = false;
-          for (let i = 0; i < m - 1; i++) {
-            if (W[kemenyOrder[i + 1]][kemenyOrder[i]] > W[kemenyOrder[i]][kemenyOrder[i + 1]] + 1e-9) {
-              [kemenyOrder[i], kemenyOrder[i + 1]] = [kemenyOrder[i + 1], kemenyOrder[i]];
-              improved = true;
+        const last = new Float64Array(m);
+        ranksIdx.forEach((r, v) => {
+          const unrankedRem = rem.filter(i => posIdx[v][i] < 0);
+          if (unrankedRem.length > 0) {
+            unrankedRem.forEach(i => { last[i] += weights[v] / unrankedRem.length; });
+          } else {
+            for (let p = r.length - 1; p >= 0; p--) {
+              if (inRem[r[p]]) { last[r[p]] += weights[v]; break; }
+            }
+          }
+        });
+        const max = Math.max(...rem.map(i => last[i]));
+        return {
+          options: rem.filter(i => last[i] >= max - EPS).map(i => [i]),
+          tallies: rem.map(i => [i, last[i]]),
+          unit: 'last-place votes'
+        };
+      };
+    }
+
+    function bordaOnRemaining(ctx, rem) {
+      const { m, ranksIdx, weights } = ctx;
+      const inRem = new Uint8Array(m);
+      rem.forEach(i => { inRem[i] = 1; });
+      const r = rem.length;
+      const sc = new Float64Array(m);
+      ranksIdx.forEach((rk, v) => {
+        let j = 0;
+        for (const i of rk) {
+          if (inRem[i]) { sc[i] += weights[v] * (r - j); j++; }
+        }
+      });
+      return sc;
+    }
+
+    function baldwinStep(ctx) {
+      return rem => {
+        const sc = bordaOnRemaining(ctx, rem);
+        const min = Math.min(...rem.map(i => sc[i]));
+        return {
+          options: rem.filter(i => sc[i] <= min + EPS).map(i => [i]),
+          tallies: rem.map(i => [i, sc[i]]),
+          unit: 'Borda points'
+        };
+      };
+    }
+
+    function nansonStep(ctx) {
+      return rem => {
+        const sc = bordaOnRemaining(ctx, rem);
+        const tallies = rem.map(i => [i, sc[i]]);
+        const mean = rem.reduce((a, i) => a + sc[i], 0) / rem.length;
+        const below = rem.filter(i => sc[i] < mean - EPS);
+        if (below.length === 0) {
+          return { stop: rem.slice(), tallies, unit: 'Borda points', note: 'all remaining Borda scores are equal' };
+        }
+        return { options: [below], tallies, unit: 'Borda points', note: `below the average of ${fmtNum(mean)}` };
+      };
+    }
+
+    /* ---------------------------------------------------------------------
+     * Rule implementations: each takes a context and returns
+     *   { ranking, scores, hasTie, tieReason, tiedItems, [display], [trace], [note], [heuristic], [name] }
+     * --------------------------------------------------------------------- */
+    const METHOD_IMPLS = {
+      borda(ctx) {
+        const { items, rankMaps, weights, m } = ctx;
+        const scores = nul();
+        items.forEach(x => {
+          scores[x] = rankMaps.reduce((sum, mp, v) => (mp.has(x) ? sum + weights[v] * (m - mp.get(x)) : sum), 0);
+        });
+        return scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores);
+      },
+
+      rrf(ctx) {
+        const { items, rankMaps, weights, rrfK: k } = ctx;
+        const scores = nul();
+        items.forEach(x => {
+          scores[x] = rankMaps.reduce((sum, mp, v) => (mp.has(x) ? sum + weights[v] / (k + mp.get(x) + 1) : sum), 0);
+        });
+        return { name: `RRF (k=${k})`, ...scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores) };
+      },
+
+      dowdall(ctx) {
+        const { items, rankMaps, weights } = ctx;
+        const scores = nul();
+        items.forEach(x => {
+          scores[x] = rankMaps.reduce((sum, mp, v) => (mp.has(x) ? sum + weights[v] / (mp.get(x) + 1) : sum), 0);
+        });
+        return scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores);
+      },
+
+      mean(ctx) {
+        const { items, rankMaps, weights, totalWeight, m } = ctx;
+        const scores = nul();
+        items.forEach(x => {
+          const s = rankMaps.reduce((sum, mp, v) => sum + weights[v] * (mp.has(x) ? mp.get(x) + 1 : m + 1), 0);
+          scores[x] = s / totalWeight;
+        });
+        return scoreResult([...items].sort((a, b) => scores[a] - scores[b]), scores);
+      },
+
+      median(ctx) {
+        const { items, rankMaps, weights, totalWeight, m } = ctx;
+        const scores = nul();
+        items.forEach(x => {
+          const entries = rankMaps
+            .map((mp, v) => ({ r: mp.has(x) ? mp.get(x) + 1 : m + 1, w: weights[v] }))
+            .sort((a, b) => a.r - b.r);
+          const half = totalWeight / 2;
+          let cum = 0;
+          let med = entries[entries.length - 1].r;
+          for (let i = 0; i < entries.length; i++) {
+            cum += entries[i].w;
+            if (Math.abs(cum - half) <= 1e-9 && i + 1 < entries.length) {
+              med = (entries[i].r + entries[i + 1].r) / 2;
+              break;
+            } else if (cum > half) {
+              med = entries[i].r;
+              break;
+            }
+          }
+          scores[x] = med;
+        });
+        return scoreResult([...items].sort((a, b) => scores[a] - scores[b]), scores);
+      },
+
+      copeland(ctx) {
+        const { items, W } = ctx;
+        const scores = nul();
+        items.forEach(a => {
+          let wins = 0;
+          let losses = 0;
+          items.forEach(b => {
+            if (a === b) return;
+            if (W[a][b] > W[b][a] + EPS) wins++;
+            else if (W[b][a] > W[a][b] + EPS) losses++;
+          });
+          scores[a] = wins - losses;
+        });
+        return scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores);
+      },
+
+      schulze(ctx) {
+        const { items, m, W } = ctx;
+        const P = Array.from({ length: m }, () => Array(m).fill(0));
+        for (let i = 0; i < m; i++) {
+          for (let j = 0; j < m; j++) {
+            if (i !== j && W[items[i]][items[j]] > W[items[j]][items[i]] + EPS) {
+              P[i][j] = W[items[i]][items[j]];
             }
           }
         }
-        kemenyOrder.forEach((x, pos) => {
-          kemenyScores[x] = m - pos;
-        });
-      }
-
-      // 10. MC4 Markov Chain
-      let trans = items.map((a, i) =>
-        items.map((b, j) => {
-          if (i === j) return 0;
-          return W[b][a] / (totalWeight * Math.max(1, m - 1));
-        })
-      );
-      trans = trans.map((row, i) => {
-        const rowSum = row.reduce((acc, val) => acc + val, 0);
-        return row.map((val, j) => (i === j ? Math.max(0, 1 - rowSum) : val));
-      });
-      const damped = trans.map(row => row.map(val => damping * val + (1 - damping) / m));
-      let vec = Array(m).fill(1 / m);
-      for (let iter = 0; iter < 150; iter++) {
-        vec = items.map((_, j) => vec.reduce((acc, v, i) => acc + v * damped[i][j], 0));
-      }
-      const mc4Scores = {};
-      items.forEach((x, i) => {
-        mc4Scores[x] = vec[i];
-      });
-      const mc4Order = [...items].sort((a, b) => mc4Scores[b] - mc4Scores[a]);
-      const mc4Tie = checkExactScoreTies(mc4Order, mc4Scores, 1e-8);
-
-      const condorcetWinner =
-        items.find(a => items.every(b => a === b || W[a][b] > W[b][a] + 1e-9)) || null;
-
-      return {
-        W,
-        P,
-        condorcetWinner,
-        methods: {
-          borda: { id: 'borda', name: 'Borda Count', short: 'Borda', family: 'Positional', ranking: bordaOrder, scores: bordaScores, hasTie: bordaTie.hasTie, tieReason: bordaTie.reason },
-          rrf: { id: 'rrf', name: `RRF (k=${k})`, short: 'RRF', family: 'Positional', ranking: rrfOrder, scores: rrfScores, hasTie: rrfTie.hasTie, tieReason: rrfTie.reason },
-          dowdall: { id: 'dowdall', name: 'Dowdall System', short: 'Dowdall', family: 'Positional', ranking: dowdallOrder, scores: dowdallScores, hasTie: dowdallTie.hasTie, tieReason: dowdallTie.reason },
-          mean: { id: 'mean', name: 'Mean Rank', short: 'Mean Rank', family: 'Positional', ranking: meanOrder, scores: meanScores, hasTie: meanTie.hasTie, tieReason: meanTie.reason },
-          median: { id: 'median', name: 'Median Rank', short: 'Median Rank', family: 'Positional', ranking: medianOrder, scores: medianScores, hasTie: medianTie.hasTie, tieReason: medianTie.reason },
-          copeland: { id: 'copeland', name: "Copeland's Method", short: 'Copeland', family: 'Pairwise', ranking: copelandOrder, scores: copelandScores, hasTie: copelandTie.hasTie, tieReason: copelandTie.reason },
-          schulze: { id: 'schulze', name: 'Schulze Method', short: 'Schulze', family: 'Pairwise', ranking: schulzeOrder, scores: schulzeScores, hasTie: schulzeTie.hasTie, tieReason: schulzeTie.reason },
-          rankedPairs: { id: 'rankedPairs', name: 'Ranked Pairs', short: 'Ranked Pairs', family: 'Pairwise', ranking: rpOrder, scores: rpScores, hasTie: rpTie.hasTie, tieReason: rpTie.reason },
-          kemeny: { id: 'kemeny', name: 'Kemeny-Young', short: 'Kemeny-Young', family: 'Pairwise', ranking: kemenyOrder, scores: kemenyScores, hasTie: kemenyTie.hasTie, tieReason: kemenyTie.reason },
-          mc4: { id: 'mc4', name: `MC4 (α=${damping})`, short: 'MC4', family: 'Spectral', ranking: mc4Order, scores: mc4Scores, hasTie: mc4Tie.hasTie, tieReason: mc4Tie.reason }
+        for (let kk = 0; kk < m; kk++) {
+          for (let i = 0; i < m; i++) {
+            if (i === kk) continue;
+            for (let j = 0; j < m; j++) {
+              if (j === kk || j === i) continue;
+              P[i][j] = Math.max(P[i][j], Math.min(P[i][kk], P[kk][j]));
+            }
+          }
         }
-      };
+        ctx.P = P;
+        const scores = nul();
+        items.forEach((a, i) => {
+          let wins = 0;
+          for (let j = 0; j < m; j++) {
+            if (i !== j && P[i][j] > P[j][i] + EPS) wins++;
+          }
+          scores[a] = wins;
+        });
+        return scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores);
+      },
+
+      rankedPairs(ctx) {
+        const { items, m, Wn } = ctx;
+        const base = [];
+        for (let i = 0; i < m; i++) {
+          for (let j = 0; j < m; j++) {
+            if (i !== j && Wn[i][j] > Wn[j][i] + EPS) {
+              base.push({ winner: i, loser: j, margin: Wn[i][j] - Wn[j][i], w: Wn[i][j] });
+            }
+          }
+        }
+        const cmp = (a, b) => {
+          const dm = b.margin - a.margin;
+          if (Math.abs(dm) > EPS) return dm;
+          const dw = b.w - a.w;
+          return Math.abs(dw) > EPS ? dw : 0;
+        };
+
+        const lockCounts = pairs => {
+          const locked = Array.from({ length: m }, () => Array(m).fill(false));
+          const createsCycle = (from, to) => {
+            const seen = Array(m).fill(false);
+            const stack = [to];
+            while (stack.length) {
+              const cur = stack.pop();
+              if (cur === from) return true;
+              if (!seen[cur]) {
+                seen[cur] = true;
+                for (let nxt = 0; nxt < m; nxt++) if (locked[cur][nxt]) stack.push(nxt);
+              }
+            }
+            return false;
+          };
+          pairs.forEach(p => {
+            if (!createsCycle(p.winner, p.loser)) locked[p.winner][p.loser] = true;
+          });
+          const reach = locked.map(row => [...row]);
+          for (let kk = 0; kk < m; kk++)
+            for (let i = 0; i < m; i++)
+              for (let j = 0; j < m; j++)
+                if (reach[i][kk] && reach[kk][j]) reach[i][j] = true;
+          return items.map((_, i) => {
+            let dom = 0;
+            for (let j = 0; j < m; j++) if (i !== j && reach[i][j]) dom++;
+            return dom;
+          });
+        };
+
+        const baseSorted = [...base].sort(cmp);
+        const baseCounts = lockCounts(baseSorted);
+        const scores = nul();
+        items.forEach((x, i) => { scores[x] = baseCounts[i]; });
+        const order = [...items].sort((a, b) => scores[b] - scores[a]);
+        const res = scoreResult(order, scores);
+
+        // Equal-margin pairs have no canonical locking order: sample alternative orders and
+        // flag the rule as tied if any of them changes an item's dominance count.
+        let hasEqualGroup = false;
+        for (let i = 1; i < baseSorted.length; i++) {
+          if (cmp(baseSorted[i - 1], baseSorted[i]) === 0) { hasEqualGroup = true; break; }
+        }
+        if (hasEqualGroup) {
+          const rng = mulberry32(12345);
+          const varying = new Set();
+          for (let s = 0; s < 40; s++) {
+            const keyed = base.map(p => ({ p, k: rng() }));
+            keyed.sort((a, b) => cmp(a.p, b.p) || a.k - b.k);
+            const counts = lockCounts(keyed.map(x => x.p));
+            counts.forEach((c, i) => { if (c !== baseCounts[i]) varying.add(items[i]); });
+          }
+          if (varying.size > 0) {
+            varying.forEach(x => res.tiedItems.add(x));
+            if (!res.hasTie) {
+              res.hasTie = true;
+              res.tieReason = 'Equal-margin head-to-head pairs conflict: the order in which they are locked changes the result (40 orderings sampled)';
+            }
+          }
+        }
+        return res;
+      },
+
+      kemeny(ctx) {
+        const { items, m, W, Wn } = ctx;
+        const kemenyScores = nul();
+        let kemenyOrder = [];
+        let hasTie = false;
+        let tieReason = null;
+        let heuristic = false;
+
+        if (m <= 12) {
+          const size = 1 << m;
+          const dp = new Float64Array(size).fill(-1);
+          const parent = new Int8Array(size).fill(-1);
+          const ways = new Float64Array(size).fill(0);
+          dp[0] = 0;
+          ways[0] = 1;
+
+          for (let mask = 0; mask < size; mask++) {
+            if (dp[mask] < 0) continue;
+            for (let nxt = 0; nxt < m; nxt++) {
+              if (mask & (1 << nxt)) continue;
+              let gain = 0;
+              for (let prev = 0; prev < m; prev++) {
+                if (mask & (1 << prev)) gain += Wn[prev][nxt];
+              }
+              const nextMask = mask | (1 << nxt);
+              const cand = dp[mask] + gain;
+              if (cand > dp[nextMask] + EPS) {
+                dp[nextMask] = cand;
+                parent[nextMask] = nxt;
+                ways[nextMask] = ways[mask];
+              } else if (Math.abs(cand - dp[nextMask]) <= EPS) {
+                ways[nextMask] += ways[mask];
+              }
+            }
+          }
+
+          const seq = [];
+          let curMask = size - 1;
+          while (curMask > 0) {
+            const chosen = parent[curMask];
+            seq.push(chosen);
+            curMask ^= (1 << chosen);
+          }
+          seq.reverse();
+          kemenyOrder = seq.map(idx => items[idx]);
+          if (ways[size - 1] > 1) {
+            hasTie = true;
+            tieReason = `Exact tie: ${ways[size - 1]} rankings achieve the identical maximum Kemeny agreement score (${dp[size - 1].toFixed(2)})`;
+          }
+        } else {
+          // Heuristic: start from Borda order, then apply improving insertion moves until none remain.
+          heuristic = true;
+          const bordaScores = {};
+          items.forEach((x, i) => {
+            let s = 0;
+            for (let j = 0; j < m; j++) if (j !== i) s += Wn[i][j] - Wn[j][i];
+            bordaScores[i] = s;
+          });
+          const ord = items.map((_, i) => i).sort((a, b) => bordaScores[b] - bordaScores[a]);
+          let improved = true;
+          while (improved) {
+            improved = false;
+            for (let i = 0; i < m && !improved; i++) {
+              const x = ord[i];
+              let bestDelta = EPS;
+              let bestPos = -1;
+              // Moving x earlier to position j
+              let delta = 0;
+              for (let j = i - 1; j >= 0; j--) {
+                const y = ord[j];
+                delta += Wn[x][y] - Wn[y][x];
+                if (delta > bestDelta) { bestDelta = delta; bestPos = j; }
+              }
+              // Moving x later to position j
+              delta = 0;
+              for (let j = i + 1; j < m; j++) {
+                const y = ord[j];
+                delta += Wn[y][x] - Wn[x][y];
+                if (delta > bestDelta) { bestDelta = delta; bestPos = j; }
+              }
+              if (bestPos >= 0) {
+                ord.splice(i, 1);
+                ord.splice(bestPos, 0, x);
+                improved = true;
+              }
+            }
+          }
+          kemenyOrder = ord.map(i => items[i]);
+        }
+
+        kemenyOrder.forEach((x, pos) => { kemenyScores[x] = m - pos; });
+        return {
+          name: heuristic ? 'Kemeny-Young (heuristic)' : 'Kemeny-Young',
+          ranking: kemenyOrder,
+          scores: kemenyScores,
+          hasTie,
+          tieReason,
+          tiedItems: new Set(),
+          heuristic,
+          note: heuristic
+            ? `More than 12 items: an exact Kemeny optimum is too expensive here, so a Borda start plus local insertion moves is used. The result is a strong approximation, not a guaranteed optimum, and ties cannot be detected.`
+            : null
+        };
+      },
+
+      irv(ctx) { return runSequential(ctx, irvStep(ctx)); },
+      coombs(ctx) { return runSequential(ctx, coombsStep(ctx)); },
+      nanson(ctx) { return runSequential(ctx, nansonStep(ctx)); },
+      baldwin(ctx) { return runSequential(ctx, baldwinStep(ctx)); },
+
+      btl(ctx) {
+        const { items, m, Wn, prior: a } = ctx;
+        const wins = items.map((_, i) => {
+          let s = a;   // pseudo-win against the phantom item
+          for (let j = 0; j < m; j++) if (j !== i) s += Wn[i][j];
+          return s;
+        });
+        const g0 = 1 / m;
+        let g = Array(m).fill(1 / m);
+        const maxIter = Math.max(300, Math.min(20000, Math.floor(2e7 / (m * m + 1))));
+        for (let it = 0; it < maxIter; it++) {
+          const next = new Array(m);
+          let diff = 0;
+          for (let i = 0; i < m; i++) {
+            let d = (2 * a) / (g[i] + g0);
+            for (let j = 0; j < m; j++) {
+              if (j === i) continue;
+              const nn = Wn[i][j] + Wn[j][i];
+              if (nn > 0) d += nn / (g[i] + g[j]);
+            }
+            next[i] = wins[i] / d;
+            diff = Math.max(diff, Math.abs(next[i] - g[i]) / g[i]);
+          }
+          g = next;
+          if (diff < 1e-13) break;
+        }
+        const total = g.reduce((x, y) => x + y, 0);
+        const scores = nul();
+        items.forEach((x, i) => { scores[x] = g[i] / total; });
+        return scoreResult([...items].sort((x, y) => scores[y] - scores[x]), scores);
+      },
+
+      pl(ctx) {
+        const { items, m, n, ranksIdx, weights, prior: a } = ctx;
+        const g0 = 1 / m;
+        const ballots = ranksIdx.map((r, v) => {
+          const inR = new Uint8Array(m);
+          r.forEach(i => { inR[i] = 1; });
+          const U = [];
+          for (let i = 0; i < m; i++) if (!inR[i]) U.push(i);
+          const kEff = U.length > 0 ? r.length : r.length - 1;   // the last stage of a complete ranking is forced
+          return { r, U, kEff, w: weights[v] };
+        });
+        const w = Array(m).fill(0);
+        ballots.forEach(b => {
+          for (let t = 0; t < b.kEff; t++) w[b.r[t]] += b.w;
+        });
+
+        let g = Array(m).fill(1 / m);
+        const maxIter = Math.max(300, Math.min(20000, Math.floor(3e7 / (n * m + 1))));
+        for (let it = 0; it < maxIter; it++) {
+          const D = Array(m).fill(0);
+          ballots.forEach(b => {
+            if (b.kEff <= 0) return;
+            const k = b.r.length;
+            let sumU = 0;
+            b.U.forEach(u => { sumU += g[u]; });
+            const suf = new Array(k + 1);
+            suf[k] = sumU;
+            for (let t = k - 1; t >= 0; t--) suf[t] = suf[t + 1] + g[b.r[t]];
+            const cum = new Array(b.kEff);
+            let run = 0;
+            for (let t = 0; t < b.kEff; t++) { run += 1 / suf[t]; cum[t] = run; }
+            for (let p = 0; p < k; p++) {
+              D[b.r[p]] += b.w * cum[Math.min(p, b.kEff - 1)];
+            }
+            b.U.forEach(u => { D[u] += b.w * cum[b.kEff - 1]; });
+          });
+          let diff = 0;
+          const next = new Array(m);
+          for (let i = 0; i < m; i++) {
+            next[i] = (w[i] + a) / (D[i] + (2 * a) / (g[i] + g0));
+            diff = Math.max(diff, Math.abs(next[i] - g[i]) / g[i]);
+          }
+          g = next;
+          if (diff < 1e-12) break;
+        }
+        const total = g.reduce((x, y) => x + y, 0);
+        const scores = nul();
+        items.forEach((x, i) => { scores[x] = g[i] / total; });
+        return scoreResult([...items].sort((x, y) => scores[y] - scores[x]), scores);
+      },
+
+      mc4(ctx) {
+        const { items, m, Wn, damping } = ctx;
+        const trans = items.map((_, i) => {
+          const row = Array(m).fill(0);
+          let sum = 0;
+          for (let j = 0; j < m; j++) {
+            if (j !== i && Wn[j][i] > Wn[i][j] + EPS) { row[j] = 1 / m; sum += 1 / m; }
+          }
+          row[i] = Math.max(0, 1 - sum);
+          return row;
+        });
+        const vec = stationaryDistribution(trans, m, damping);
+        const scores = nul();
+        items.forEach((x, i) => { scores[x] = vec[i]; });
+        return { name: `MC4 (α=${damping})`, ...scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores, 1e-8) };
+      },
+
+      rankCentrality(ctx) {
+        const { items, m, Wn, damping } = ctx;
+        const trans = items.map((_, i) => {
+          const row = Array(m).fill(0);
+          let sum = 0;
+          for (let j = 0; j < m; j++) {
+            if (j === i) continue;
+            const nij = Wn[i][j] + Wn[j][i];
+            if (nij > 0) { row[j] = (Wn[j][i] / nij) / Math.max(1, m - 1); sum += row[j]; }
+          }
+          row[i] = Math.max(0, 1 - sum);
+          return row;
+        });
+        const vec = stationaryDistribution(trans, m, damping);
+        const scores = nul();
+        items.forEach((x, i) => { scores[x] = vec[i]; });
+        return { name: `Rank Centrality (α=${damping})`, ...scoreResult([...items].sort((a, b) => scores[b] - scores[a]), scores, 1e-8) };
+      }
+    };
+
+    /**
+     * Runs the requested rules (default: all) over the effective voters and item universe.
+     */
+    function computeMethods(voters, items, options = {}, ids = null) {
+      const ctx = buildContext(voters, items, options);
+      const want = ids || METHOD_DEFINITIONS.map(d => d.id);
+      const methods = {};
+      want.forEach(id => {
+        const def = METHOD_DEFINITIONS.find(d => d.id === id);
+        const out = METHOD_IMPLS[id](ctx);
+        methods[id] = { id, name: def.name, short: def.short, family: def.family, ...out };
+      });
+      const W = ctx.W;
+      const condorcetWinner =
+        items.find(a => items.every(b => a === b || W[a][b] > W[b][a] + EPS)) || null;
+      return { W, P: ctx.P, condorcetWinner, methods };
     }
 
     function kendallDistance(rankA, rankB, universe) {
@@ -1254,9 +1797,8 @@
           const a = universe[i];
           const b = universe[j];
           // Direction of a vs b in one list: -1 if a is ahead, +1 if b is ahead,
-          // 0 if the list cannot order them (both unranked). A ranked item beats
-          // an unranked one, matching the pairwise matrix. (Avoids Infinity - Infinity = NaN.)
-          const dir = (pos) => {
+          // 0 if the list cannot order them (both unranked). A ranked item beats an unranked one.
+          const dir = pos => {
             const hasA = pos.has(a);
             const hasB = pos.has(b);
             if (!hasA && !hasB) return 0;
@@ -1285,26 +1827,37 @@
       return count ? sum / count : 0;
     }
 
+    /* =====================================================================
+     * Analyses
+     * ===================================================================== */
+    function runSingle(parsed) {
+      const { effectiveVoters: voters, effectiveItems: items } = parsed;
+      const baseCalc = computeMethods(
+        voters, items,
+        { rrfK: state.rrfK, damping: state.damping },
+        [...new Set([state.singleMethod, 'schulze'])]
+      );
+      return { baseCalc };
+    }
+
     /**
      * Executes Level 1 (tie-only pruning) and Level 2 (meta-aggregation over surviving S').
      */
     function runTwoLevelProtocol(parsed) {
       const { effectiveVoters: voters, effectiveItems: items } = parsed;
-      const baseCalc = computeAllMethods(voters, items, { rrfK: state.rrfK, damping: state.damping });
+      const selectedIds = METHOD_DEFINITIONS.filter(def => state.includedMethods[def.id]).map(def => def.id);
+      const baseCalc = computeMethods(
+        voters, items,
+        { rrfK: state.rrfK, damping: state.damping },
+        [...new Set([...selectedIds, 'schulze'])]
+      );
 
-      const selectedRules = METHOD_DEFINITIONS
-        .filter(def => state.includedMethods[def.id])
-        .map(def => baseCalc.methods[def.id]);
-
+      const selectedRules = selectedIds.map(id => baseCalc.methods[id]);
       const survivors = [];
       const discarded = [];
-
       selectedRules.forEach(ruleResult => {
-        if (ruleResult.hasTie) {
-          discarded.push(ruleResult);
-        } else {
-          survivors.push(ruleResult);
-        }
+        if (ruleResult.hasTie) discarded.push(ruleResult);
+        else survivors.push(ruleResult);
       });
 
       const D0 = averageKendall(voters.map(v => v.ranking), items);
@@ -1313,9 +1866,7 @@
       const groupsMap = new Map();
       survivors.forEach(s => {
         const key = s.ranking.join(' > ');
-        if (!groupsMap.has(key)) {
-          groupsMap.set(key, { ranking: s.ranking, methods: [] });
-        }
+        if (!groupsMap.has(key)) groupsMap.set(key, { ranking: s.ranking, methods: [] });
         groupsMap.get(key).methods.push(s.short);
       });
       const groups = [...groupsMap.values()]
@@ -1344,11 +1895,11 @@
           });
         }
 
-        const l2Calc = computeAllMethods(sPrimeVoters, items, {
-          rrfK: state.rrfK,
-          damping: state.damping,
-          weights
-        });
+        const l2Calc = computeMethods(
+          sPrimeVoters, items,
+          { rrfK: state.rrfK, damping: state.damping, weights },
+          ['borda', 'rrf', 'copeland']
+        );
 
         level2Methods = [
           { ...l2Calc.methods.borda, displayName: 'Borda(S′)' },
@@ -1367,11 +1918,8 @@
       if (survivors.length > 0) {
         for (let pos = 0; pos < items.length; pos++) {
           const candidate = survivors[0].ranking[pos];
-          if (survivors.every(s => s.ranking[pos] === candidate)) {
-            stablePrefix.push(candidate);
-          } else {
-            break;
-          }
+          if (survivors.every(s => s.ranking[pos] === candidate)) stablePrefix.push(candidate);
+          else break;
         }
       }
 
@@ -1392,25 +1940,35 @@
       const converged = survivors.length > 0 && D1 <= D0 && D2 <= D1 + 1e-9;
 
       return {
-        baseCalc,
-        survivors,
-        discarded,
-        groups,
-        D0,
-        D1,
-        D2,
-        level2Methods,
-        primaryL2Result,
-        finalRanking,
-        stablePrefix,
-        unstableSwaps,
-        converged
+        baseCalc, survivors, discarded, groups, D0, D1, D2,
+        level2Methods, primaryL2Result, finalRanking, stablePrefix, unstableSwaps, converged
       };
     }
 
+    /* =====================================================================
+     * Rendering
+     * ===================================================================== */
+    function renderRankTable(tbody, res) {
+      tbody.innerHTML = res.ranking
+        .map((item, idx) => {
+          const isTied = res.tiedItems && res.tiedItems.has(item);
+          const val = res.display
+            ? res.display[item]
+            : (typeof res.scores[item] === 'number' ? res.scores[item].toFixed(4) : '—');
+          return `
+            <tr class="${isTied ? 'bg-rose-500/10' : 'hover:bg-[#151027]'}">
+              <td class="px-3.5 py-2.5 font-mono font-bold text-[#a78bfa]">
+                #${idx + 1} ${isTied ? '<span class="ml-1 text-[10px] text-[#fb7185]">(TIE)</span>' : ''}
+              </td>
+              <td class="px-3.5 py-2.5 font-semibold text-[#f4f0ff]">${escapeHtml(item)}</td>
+              <td class="px-3.5 py-2.5 text-right font-mono text-[#b7abd8]">${escapeHtml(val)}</td>
+            </tr>`;
+        })
+        .join('');
+    }
+
     function renderAll() {
-      const rawText = document.getElementById('ballot-input').value;
-      const parsed = parseInputWithPolicy(rawText, state.domainPolicy);
+      const parsed = parseInputWithPolicy(state.rawInput, state.domainPolicy);
       state.parsed = parsed;
 
       const domainBadge = document.getElementById('domain-badge');
@@ -1423,7 +1981,7 @@
 
       const policyDescriptions = {
         strict: 'Requires every list to contain the exact same candidate set.',
-        union: 'Includes all unique items; omitted items receive 0 in positional sums, rank m + 1 in Mean/Median, and lose head-to-head to ranked items.',
+        union: 'Includes all unique items; omitted items receive 0 in positional sums, rank m + 1 in Mean/Median, lose head-to-head to ranked items, get no first-place votes, and count as tied-for-last in Coombs.',
         intersection: 'Restricts aggregation to items present in every list.'
       };
       policyDesc.textContent = policyDescriptions[state.domainPolicy];
@@ -1470,20 +2028,21 @@
       document.getElementById('matrix-content').classList.remove('hidden');
       domainBadge.textContent = `${parsed.effectiveVoters.length} lists · ${parsed.effectiveItems.length} items`;
 
-      const analysis = runTwoLevelProtocol(parsed);
-      state.analysis = analysis;
-
       if (state.mode === 'protocol') {
+        const analysis = runTwoLevelProtocol(parsed);
+        state.analysis = analysis;
         document.getElementById('protocol-view').classList.remove('hidden');
         document.getElementById('single-view').classList.add('hidden');
         renderProtocolView(parsed, analysis);
       } else {
+        const analysis = runSingle(parsed);
+        state.analysis = analysis;
         document.getElementById('protocol-view').classList.add('hidden');
         document.getElementById('single-view').classList.remove('hidden');
         renderSingleView(parsed, analysis);
       }
 
-      renderMatrixTab(parsed, analysis);
+      renderMatrixTab(parsed, state.analysis);
     }
 
     function renderProtocolView(parsed, analysis) {
@@ -1501,7 +2060,7 @@
         : `<span class="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-semibold text-[#fbbf24]" title="${stopTip}">Partial agreement</span>`;
 
       document.getElementById('kendall-cards').innerHTML =
-        `<span class="font-bold uppercase tracking-wider text-[#8b7fb0]" title="Mean pairwise Kendall distance. Lower means more agreement.">Kendall disagreement</span>` +
+        `<span class="font-bold uppercase tracking-wider text-[#8b7fb0]" title="Mean pairwise Kendall distance (discordant pairs). Lower means more agreement.">Kendall disagreement</span>` +
         dSteps
           .map(
             (c, i) =>
@@ -1515,7 +2074,7 @@
       const banner = document.getElementById('stopping-banner');
       banner.innerHTML = analysis.survivors.length === 0
         ? `<div class="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-200">
-             <strong>All selected Level-1 rules produced exact ties.</strong> Select additional rules under Level-2 Rule Selection or adjust the input lists.
+             <strong>All selected Level-1 rules produced exact ties.</strong> Select additional rules under Level-1 Rules Feeding Level 2 or adjust the input lists.
            </div>`
         : '';
 
@@ -1543,23 +2102,7 @@
           (primary.hasTie ? ` · <span class="text-[#fb7185] font-semibold">exact tie in this rule, try another primary</span>` : '');
 
         document.getElementById('final-score-head').textContent = 'Score';
-
-        finalBody.innerHTML = analysis.finalRanking
-          .map((item, idx) => {
-            const val = primary.scores[item];
-            const prevTied = idx > 0 && Math.abs(primary.scores[analysis.finalRanking[idx - 1]] - val) <= 1e-8;
-            const nextTied = idx < analysis.finalRanking.length - 1 && Math.abs(primary.scores[analysis.finalRanking[idx + 1]] - val) <= 1e-8;
-            const isTied = prevTied || nextTied;
-            return `
-              <tr class="${isTied ? 'bg-rose-500/10' : 'hover:bg-[#151027]'}">
-                <td class="px-3.5 py-2.5 font-mono font-bold text-[#a78bfa]">
-                  #${idx + 1} ${isTied ? '<span class="ml-1 text-[10px] text-[#fb7185]">(TIE)</span>' : ''}
-                </td>
-                <td class="px-3.5 py-2.5 font-semibold text-[#f4f0ff]">${escapeHtml(item)}</td>
-                <td class="px-3.5 py-2.5 text-right font-mono text-[#b7abd8]">${typeof val === 'number' ? val.toFixed(4) : '—'}</td>
-              </tr>`;
-          })
-          .join('');
+        renderRankTable(finalBody, primary);
       } else {
         l2Badge.textContent = 'No Level-2 output';
         l2Note.textContent = '';
@@ -1591,7 +2134,7 @@
 
       document.getElementById('unstable-swaps-text').textContent =
         analysis.unstableSwaps.length > 0
-          ? `${analysis.unstableSwaps.length} pair${analysis.unstableSwaps.length > 1 ? 's' : ''} swap order across surviving rules:`
+          ? `${analysis.unstableSwaps.length} pair${analysis.unstableSwaps.length > 1 ? 's' : ''} swap order across surviving rules${analysis.unstableSwaps.length > 12 ? ' (first 12 shown)' : ''}:`
           : 'No pairwise swaps — all surviving rules produced the same order.';
 
       document.getElementById('unstable-swaps-pills').innerHTML = analysis.unstableSwaps
@@ -1610,10 +2153,11 @@
           (s, idx) => `
           <div class="flex flex-wrap items-center gap-3 rounded-xl subpanel p-3 text-xs sm:text-sm">
             <div class="w-40 shrink-0">
-              <span class="font-mono text-[11px] text-[#38bdf8]">S'${idx + 1} · ${s.family}</span>
+              <span class="font-mono text-[11px] text-[#38bdf8]">S'${idx + 1} · ${escapeHtml(s.family)}</span>
               <div class="font-bold text-[#f4f0ff]">${escapeHtml(s.name)}</div>
             </div>
             <div class="min-w-0 flex-1 text-[#b7abd8]">${escapeHtml(s.ranking.join(' › '))}</div>
+            ${s.heuristic ? '<span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-mono text-[#fbbf24]">heuristic</span>' : ''}
           </div>`
         )
         .join('');
@@ -1640,8 +2184,8 @@
                 d => `
                 <div class="rounded-xl border border-rose-500/30 bg-[#0d0920] p-3 text-xs leading-relaxed">
                   <strong class="text-[#fb7185]">${escapeHtml(d.name)}</strong>
-                  <span class="text-[#8b7fb0] font-mono ml-1.5">[${d.family}]</span>
-                  <p class="mt-1 text-[#b7abd8]">${escapeHtml(d.tieReason)}</p>
+                  <span class="text-[#8b7fb0] font-mono ml-1.5">[${escapeHtml(d.family)}]</span>
+                  <p class="mt-1 text-[#b7abd8]">${escapeHtml(d.tieReason || '')}</p>
                 </div>`
               )
               .join('');
@@ -1659,6 +2203,45 @@
         .join('');
     }
 
+    function renderTrace(res) {
+      const wrap = document.getElementById('single-trace-wrap');
+      if (!res.trace) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      document.getElementById('single-trace-body').innerHTML = res.trace
+        .map((peel, idx) => {
+          const rounds = peel.rounds.length === 0
+            ? `<div class="text-[11px] text-[#8b7fb0]">Only one item left, so it takes this rank without a vote.</div>`
+            : peel.rounds
+                .map((r, i) => {
+                  const tallies = r.tallies
+                    .map(([name, v]) => `${escapeHtml(name)} <span class="text-[#8b7fb0]">${fmtNum(v)}</span>`)
+                    .join(' · ');
+                  const outcome = r.eliminated.length
+                    ? `eliminate <strong class="text-[#fb7185]">${escapeHtml(r.eliminated.join(', '))}</strong>${r.note ? ` <span class="text-[#8b7fb0]">(${escapeHtml(r.note)})</span>` : ''}`
+                    : `<strong class="text-[#34d399]">stop</strong>: ${escapeHtml(r.note || '')}`;
+                  return `<div class="text-[11px] leading-relaxed text-[#b7abd8]">
+                      <span class="font-mono text-[#8b7fb0]">R${i + 1}</span> <span class="text-[#8b7fb0]">${escapeHtml(r.unit || '')}:</span> ${tallies}<br />
+                      <span class="pl-6">→ ${outcome}</span>
+                    </div>`;
+                })
+                .join('');
+          const tiedTag = peel.tied.length
+            ? ` <span class="text-[#fb7185]">· tie: ${escapeHtml(peel.tied.join(' / '))}</span>`
+            : '';
+          return `
+            <details class="rounded-lg border border-[#33295a] bg-[#151027]/60" ${idx === 0 ? 'open' : ''}>
+              <summary class="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-[#f4f0ff]">
+                Rank #${peel.rank}: <span class="text-[#a78bfa]">${escapeHtml(peel.winner)}</span>${tiedTag}
+              </summary>
+              <div class="px-3 pb-3 space-y-1.5">${rounds}</div>
+            </details>`;
+        })
+        .join('');
+    }
+
     function renderSingleView(parsed, analysis) {
       const mRes = analysis.baseCalc.methods[state.singleMethod];
       const def = METHOD_DEFINITIONS.find(d => d.id === state.singleMethod);
@@ -1667,32 +2250,26 @@
       document.getElementById('single-winner-chip').textContent = `#1: ${mRes.ranking[0]}`;
       document.getElementById('single-formula').textContent = def.formula;
       document.getElementById('single-desc').textContent = def.desc;
+      document.getElementById('single-score-head').textContent = mRes.display ? 'Detail' : 'Score';
 
       const tieBanner = document.getElementById('single-tie-banner');
       if (mRes.hasTie) {
         tieBanner.classList.remove('hidden');
-        tieBanner.innerHTML = `<strong>Exact Tie Detected:</strong> ${escapeHtml(mRes.tieReason)}`;
+        tieBanner.innerHTML = `<strong>Tie detected:</strong> ${escapeHtml(mRes.tieReason || '')}`;
       } else {
         tieBanner.classList.add('hidden');
       }
 
-      document.getElementById('single-table-body').innerHTML = mRes.ranking
-        .map((item, idx) => {
-          const val = mRes.scores[item];
-          const prevTied = idx > 0 && Math.abs(mRes.scores[mRes.ranking[idx - 1]] - val) <= 1e-8;
-          const nextTied = idx < mRes.ranking.length - 1 && Math.abs(mRes.scores[mRes.ranking[idx + 1]] - val) <= 1e-8;
-          const isTied = prevTied || nextTied;
+      const noteBox = document.getElementById('single-note');
+      if (mRes.note) {
+        noteBox.classList.remove('hidden');
+        noteBox.textContent = mRes.note;
+      } else {
+        noteBox.classList.add('hidden');
+      }
 
-          return `
-            <tr class="${isTied ? 'bg-rose-500/10' : 'hover:bg-[#151027]'}">
-              <td class="px-3.5 py-2.5 font-mono font-bold text-[#a78bfa]">
-                #${idx + 1} ${isTied ? '<span class="ml-1 text-[10px] text-[#fb7185]">(TIE)</span>' : ''}
-              </td>
-              <td class="px-3.5 py-2.5 font-semibold text-[#f4f0ff]">${escapeHtml(item)}</td>
-              <td class="px-3.5 py-2.5 text-right font-mono text-[#b7abd8]">${typeof val === 'number' ? val.toFixed(4) : '—'}</td>
-            </tr>`;
-        })
-        .join('');
+      renderRankTable(document.getElementById('single-table-body'), mRes);
+      renderTrace(mRes);
     }
 
     function renderMatrixTab(parsed, analysis) {
@@ -1742,14 +2319,27 @@
       };
 
       document.getElementById('pairwise-table-wrap').innerHTML = buildMatrixHtml(W, true);
-      document.getElementById('schulze-table-wrap').innerHTML = buildMatrixHtml(P, false);
+      document.getElementById('schulze-table-wrap').innerHTML = P ? buildMatrixHtml(P, false) : '';
     }
 
+    /* =====================================================================
+     * Saved experiments
+     * ===================================================================== */
     function getSavedExperiments() {
       try {
         return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       } catch {
         return [];
+      }
+    }
+
+    function storeExperiments(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        return true;
+      } catch {
+        showToast('Could not write to browser storage (blocked or full).', 'bad');
+        return false;
       }
     }
 
@@ -1769,8 +2359,8 @@
               <div class="truncate text-xs font-bold text-[#f4f0ff]">${escapeHtml(exp.name)}</div>
               <div class="text-[11px] text-[#8b7fb0] font-mono">${escapeHtml((exp.policy || 'strict').toUpperCase())} · ${new Date(exp.savedAt).toLocaleDateString()}</div>
             </div>
-            <button type="button" data-load-exp="${exp.id}" class="rounded-lg border border-[#33295a] hover:bg-[#261c42] px-2.5 py-1 text-xs font-semibold text-[#f4f0ff]">Load</button>
-            <button type="button" data-del-exp="${exp.id}" class="rounded-lg border border-rose-500/30 hover:bg-rose-500/20 px-2 py-1 text-xs text-[#fb7185]" aria-label="Delete ${escapeHtml(exp.name)}">✕</button>
+            <button type="button" data-load-exp="${escapeHtml(exp.id)}" class="rounded-lg border border-[#33295a] hover:bg-[#261c42] px-2.5 py-1 text-xs font-semibold text-[#f4f0ff]">Load</button>
+            <button type="button" data-del-exp="${escapeHtml(exp.id)}" class="rounded-lg border border-rose-500/30 hover:bg-rose-500/20 px-2 py-1 text-xs text-[#fb7185]" aria-label="Delete ${escapeHtml(exp.name)}">✕</button>
           </div>`
         )
         .join('');
@@ -1780,9 +2370,21 @@
           const found = getSavedExperiments().find(x => x.id === btn.getAttribute('data-load-exp'));
           if (!found) return;
           document.getElementById('ballot-input').value = found.input;
+          state.rawInput = found.input;
           document.getElementById('save-name').value = found.name;
           state.domainPolicy = found.policy || 'strict';
-          document.getElementById('domain-policy').value = state.domainPolicy;
+          if (found.mode === 'single' || found.mode === 'protocol') state.mode = found.mode;
+          if (METHOD_DEFINITIONS.some(d => d.id === found.singleMethod)) state.singleMethod = found.singleMethod;
+          if (typeof found.rrfK === 'number') state.rrfK = found.rrfK;
+          if (typeof found.damping === 'number') state.damping = found.damping;
+          if (found.weightingMode === 'equal_method' || found.weightingMode === 'equal_family') state.weightingMode = found.weightingMode;
+          if (['borda', 'rrf', 'copeland'].includes(found.l2PrimaryRule)) state.l2PrimaryRule = found.l2PrimaryRule;
+          if (found.includedMethods && typeof found.includedMethods === 'object') {
+            METHOD_DEFINITIONS.forEach(d => {
+              if (d.id in found.includedMethods) state.includedMethods[d.id] = !!found.includedMethods[d.id];
+            });
+          }
+          syncControlsFromState();
           renderAll();
           showToast(`Loaded "${found.name}"`, 'good');
         });
@@ -1792,13 +2394,17 @@
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del-exp');
           const next = getSavedExperiments().filter(x => x.id !== id);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-          renderSavedExperiments();
-          showToast('Deleted saved experiment');
+          if (storeExperiments(next)) {
+            renderSavedExperiments();
+            showToast('Deleted saved experiment');
+          }
         });
       });
     }
 
+    /* =====================================================================
+     * Controls
+     * ===================================================================== */
     function updateModeUI() {
       const btnSingle = document.getElementById('mode-btn-single');
       const btnProtocol = document.getElementById('mode-btn-protocol');
@@ -1822,40 +2428,89 @@
       }
     }
 
+    function updateWeightUI() {
+      const wMethod = document.getElementById('w-mode-method');
+      const wFamily = document.getElementById('w-mode-family');
+      const on = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#261c42] text-[#f4f0ff]';
+      const off = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8b7fb0] hover:text-[#f4f0ff]';
+      wMethod.className = state.weightingMode === 'equal_method' ? on : off;
+      wFamily.className = state.weightingMode === 'equal_family' ? on : off;
+    }
+
+    function renderRuleChips() {
+      const wrap = document.getElementById('method-checkboxes');
+      wrap.innerHTML = FAMILY_ORDER
+        .map(fam => {
+          const defs = METHOD_DEFINITIONS.filter(d => d.family === fam);
+          const chips = defs
+            .map(m => {
+              const active = state.includedMethods[m.id];
+              return `
+                <button type="button" data-toggle-rule="${m.id}" class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'border-[#a78bfa] bg-[#a78bfa]/20 text-[#f4f0ff]'
+                    : 'border-[#33295a] bg-[#0d0920] text-[#8b7fb0]'
+                }" aria-pressed="${active ? 'true' : 'false'}">
+                  ${active ? '✓ ' : ''}${escapeHtml(m.short)}
+                </button>`;
+            })
+            .join('');
+          return `<div>
+            <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#8b7fb0]">${fam}</div>
+            <div class="flex flex-wrap gap-1.5">${chips}</div>
+          </div>`;
+        })
+        .join('');
+
+      wrap.querySelectorAll('[data-toggle-rule]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-toggle-rule');
+          state.includedMethods[id] = !state.includedMethods[id];
+          renderRuleChips();
+          renderAll();
+        });
+      });
+    }
+
+    function syncControlsFromState() {
+      document.getElementById('domain-policy').value = state.domainPolicy;
+      document.getElementById('single-method-select').value = state.singleMethod;
+      document.getElementById('l2-primary-rule').value = state.l2PrimaryRule;
+      document.getElementById('param-rrf-k').value = state.rrfK;
+      document.getElementById('param-damping').value = state.damping;
+      updateModeUI();
+      updateWeightUI();
+      renderRuleChips();
+      updateDirtyNote();
+    }
+
+    function updateDirtyNote() {
+      const dirty = document.getElementById('ballot-input').value !== state.rawInput;
+      document.getElementById('dirty-note').classList.toggle('hidden', !dirty);
+    }
+
+    function commitInput() {
+      state.rawInput = document.getElementById('ballot-input').value;
+      updateDirtyNote();
+    }
+
+    function currentRanking() {
+      if (!state.parsed?.valid || !state.analysis) return null;
+      return state.mode === 'single'
+        ? state.analysis.baseCalc.methods[state.singleMethod].ranking
+        : state.analysis.finalRanking;
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
-      const checkboxWrap = document.getElementById('method-checkboxes');
       const singleSelect = document.getElementById('single-method-select');
       const mathRefList = document.getElementById('math-ref-list');
+      const input = document.getElementById('ballot-input');
 
-      const renderRuleChips = () => {
-        checkboxWrap.innerHTML = METHOD_DEFINITIONS
-          .map(m => {
-            const active = state.includedMethods[m.id];
-            return `
-              <button type="button" data-toggle-rule="${m.id}" class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                active
-                  ? 'border-[#a78bfa] bg-[#a78bfa]/20 text-[#f4f0ff]'
-                  : 'border-[#33295a] bg-[#0d0920] text-[#8b7fb0]'
-              }">
-                ${active ? '✓ ' : ''}${escapeHtml(m.short)}
-              </button>`;
-          })
-          .join('');
-
-        checkboxWrap.querySelectorAll('[data-toggle-rule]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-toggle-rule');
-            state.includedMethods[id] = !state.includedMethods[id];
-            renderRuleChips();
-            renderAll();
-          });
-        });
-      };
-
-      renderRuleChips();
-
-      singleSelect.innerHTML = METHOD_DEFINITIONS
-        .map(m => `<option value="${m.id}">${escapeHtml(m.name)} (${m.family})</option>`)
+      singleSelect.innerHTML = FAMILY_ORDER
+        .map(fam => `<optgroup label="${fam}">${METHOD_DEFINITIONS
+          .filter(m => m.family === fam)
+          .map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
+          .join('')}</optgroup>`)
         .join('');
 
       mathRefList.innerHTML = METHOD_DEFINITIONS
@@ -1873,8 +2528,9 @@
         .join('');
 
       // Start with an empty input textarea (only greyed-out HTML placeholder shown)
-      document.getElementById('ballot-input').value = '';
-      updateModeUI();
+      input.value = '';
+      state.rawInput = '';
+      syncControlsFromState();
       renderSavedExperiments();
       renderAll();
 
@@ -1897,22 +2553,25 @@
       });
 
       // Input & policy controls
-      document.getElementById('btn-run').addEventListener('click', () => {
+      const run = () => {
+        commitInput();
         renderAll();
-        if (state.parsed?.valid) {
-          showToast('Rankings aggregated', 'good');
-        }
-      });
+        if (state.parsed?.valid) showToast(state.mode === 'protocol' ? 'Two-level protocol computed' : 'Rankings aggregated', 'good');
+      };
+      document.getElementById('btn-run').addEventListener('click', run);
+      document.getElementById('btn-run-protocol').addEventListener('click', run);
 
-      document.getElementById('btn-run-protocol').addEventListener('click', () => {
-        renderAll();
-        if (state.parsed?.valid) {
-          showToast('Two-level protocol computed', 'good');
+      input.addEventListener('input', updateDirtyNote);
+      input.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          run();
         }
       });
 
       document.getElementById('btn-clear').addEventListener('click', () => {
-        document.getElementById('ballot-input').value = '';
+        input.value = '';
+        commitInput();
         renderAll();
       });
 
@@ -1922,27 +2581,27 @@
       });
 
       document.getElementById('param-rrf-k').addEventListener('change', e => {
-        state.rrfK = Math.max(0, Number(e.target.value) || 60);
+        const v = Number(e.target.value);
+        state.rrfK = Number.isFinite(v) ? Math.min(1000, Math.max(0, v)) : 60;
+        e.target.value = state.rrfK;
         renderAll();
       });
 
       document.getElementById('param-damping').addEventListener('change', e => {
-        state.damping = Math.min(0.99, Math.max(0.01, Number(e.target.value) || 0.85));
+        const v = Number(e.target.value);
+        state.damping = Number.isFinite(v) && v > 0 ? Math.min(0.99, Math.max(0.01, v)) : 0.85;
+        e.target.value = state.damping;
         renderAll();
       });
 
       document.getElementById('btn-select-all-rules').addEventListener('click', () => {
-        METHOD_DEFINITIONS.forEach(m => {
-          state.includedMethods[m.id] = true;
-        });
+        METHOD_DEFINITIONS.forEach(m => { state.includedMethods[m.id] = true; });
         renderRuleChips();
         renderAll();
       });
 
       document.getElementById('btn-deselect-all-rules').addEventListener('click', () => {
-        METHOD_DEFINITIONS.forEach(m => {
-          state.includedMethods[m.id] = false;
-        });
+        METHOD_DEFINITIONS.forEach(m => { state.includedMethods[m.id] = false; });
         renderRuleChips();
         renderAll();
       });
@@ -1951,14 +2610,10 @@
       document.querySelectorAll('.preset-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const presetKey = btn.getAttribute('data-preset');
-          document.getElementById('ballot-input').value = PRESETS[presetKey] || '';
-          if (presetKey === 'metal_union') {
-            state.domainPolicy = 'union';
-            document.getElementById('domain-policy').value = 'union';
-          } else {
-            state.domainPolicy = 'strict';
-            document.getElementById('domain-policy').value = 'strict';
-          }
+          input.value = PRESETS[presetKey] || '';
+          state.domainPolicy = presetKey === 'metal_union' ? 'union' : 'strict';
+          document.getElementById('domain-policy').value = state.domainPolicy;
+          commitInput();
           renderAll();
           showToast('Illustration preset loaded', 'good');
         });
@@ -1970,8 +2625,10 @@
           state.tab = tabBtn.getAttribute('data-tab');
           document.querySelectorAll('.nav-tab').forEach(b => {
             b.className = 'nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[#b7abd8] hover:bg-[#261c42]';
+            b.setAttribute('aria-selected', 'false');
           });
           tabBtn.className = 'nav-tab rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8b5cf6] text-white';
+          tabBtn.setAttribute('aria-selected', 'true');
 
           ['results', 'matrix', 'how', 'math'].forEach(t => {
             document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== state.tab);
@@ -1980,20 +2637,15 @@
       });
 
       // Level-2 weighting & primary meta-rule controls
-      const wMethod = document.getElementById('w-mode-method');
-      const wFamily = document.getElementById('w-mode-family');
-
-      wMethod.addEventListener('click', () => {
+      document.getElementById('w-mode-method').addEventListener('click', () => {
         state.weightingMode = 'equal_method';
-        wMethod.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#261c42] text-[#f4f0ff]';
-        wFamily.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8b7fb0] hover:text-[#f4f0ff]';
+        updateWeightUI();
         renderAll();
       });
 
-      wFamily.addEventListener('click', () => {
+      document.getElementById('w-mode-family').addEventListener('click', () => {
         state.weightingMode = 'equal_family';
-        wFamily.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#261c42] text-[#f4f0ff]';
-        wMethod.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8b7fb0] hover:text-[#f4f0ff]';
+        updateWeightUI();
         renderAll();
       });
 
@@ -2005,8 +2657,8 @@
       // Save experiment to localStorage
       document.getElementById('btn-save-exp').addEventListener('click', () => {
         const name = document.getElementById('save-name').value.trim() || 'Untitled Experiment';
-        const input = document.getElementById('ballot-input').value;
-        if (!input.trim()) {
+        const text = input.value;
+        if (!text.trim()) {
           showToast('Enter ranked lists before saving an experiment.', 'bad');
           return;
         }
@@ -2014,25 +2666,30 @@
         list.unshift({
           id: `exp-${Date.now()}`,
           name,
-          input,
+          input: text,
           policy: state.domainPolicy,
+          mode: state.mode,
+          singleMethod: state.singleMethod,
+          rrfK: state.rrfK,
+          damping: state.damping,
+          weightingMode: state.weightingMode,
+          l2PrimaryRule: state.l2PrimaryRule,
+          includedMethods: { ...state.includedMethods },
           savedAt: new Date().toISOString()
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 25)));
-        renderSavedExperiments();
-        showToast(`Saved "${name}"`, 'good');
+        if (storeExperiments(list.slice(0, 25))) {
+          renderSavedExperiments();
+          showToast(`Saved "${name}"`, 'good');
+        }
       });
 
       // Copy & Export buttons
       document.getElementById('btn-copy-final').addEventListener('click', () => {
+        const ranking = currentRanking();
         if (!state.parsed?.valid || !state.analysis) {
           showToast('No ranking output to copy yet.', 'bad');
           return;
         }
-        const ranking =
-          state.mode === 'single'
-            ? state.analysis.baseCalc.methods[state.singleMethod].ranking
-            : state.analysis.finalRanking;
         if (!ranking?.length) {
           showToast('No ranking available.', 'bad');
           return;
@@ -2041,19 +2698,28 @@
       });
 
       document.getElementById('btn-export-md').addEventListener('click', () => {
-        if (!state.parsed?.valid || !state.analysis) {
+        if (!state.parsed?.valid) {
           showToast('Run an aggregation first to export Markdown.', 'bad');
           return;
         }
-        const a = state.analysis;
+        const a = runTwoLevelProtocol(state.parsed);
         let md = `# Ultimate Meta-Rank Aggregation Report\n\n`;
         md += `- **List Matching Policy:** ${state.parsed.policy}\n`;
         md += `- **Lists:** ${state.parsed.effectiveVoters.length} | **Effective Items:** ${state.parsed.effectiveItems.length}\n`;
-        md += `- **Kendall Distances:** D0 = ${a.D0.toFixed(2)} → D1 = ${a.D1.toFixed(2)} → D2 = ${a.D2.toFixed(2)}\n\n`;
+        md += `- **Kendall Distances:** D0 = ${a.D0.toFixed(2)} → D1 = ${a.D1.toFixed(2)} → D2 = ${a.D2.toFixed(2)}\n`;
+        md += `- **Level-2 weighting:** ${state.weightingMode === 'equal_family' ? 'Equal Family' : 'Equal Method'}\n\n`;
         md += `## Level-2 Consensus (${a.primaryL2Result?.displayName || 'Borda(S′)'})\n`;
         a.finalRanking.forEach((item, i) => {
           md += `${i + 1}. ${item}\n`;
         });
+        if (state.mode === 'single') {
+          const s = a.baseCalc.methods[state.singleMethod];
+          if (s) {
+            md += `\n## Selected single rule: ${s.name}\n`;
+            s.ranking.forEach((item, i) => { md += `${i + 1}. ${item}\n`; });
+            if (s.hasTie) md += `\n_Tie: ${s.tieReason}_\n`;
+          }
+        }
         if (a.discarded.length > 0) {
           md += `\n## Discarded Due to Exact Ties\n`;
           a.discarded.forEach(d => {
@@ -2064,17 +2730,21 @@
       });
 
       document.getElementById('btn-export-json').addEventListener('click', () => {
-        if (!state.parsed?.valid || !state.analysis) {
+        if (!state.parsed?.valid) {
           showToast('Run an aggregation first to export JSON.', 'bad');
           return;
         }
-        const a = state.analysis;
+        const a = runTwoLevelProtocol(state.parsed);
         const payload = {
           title: 'Ultimate Meta-Rank Aggregation',
           policy: state.parsed.policy,
+          parameters: { rrfK: state.rrfK, damping: state.damping, level2Weighting: state.weightingMode, level2Primary: state.l2PrimaryRule },
           voters: state.parsed.effectiveVoters,
           items: state.parsed.effectiveItems,
           kendallDistances: { D0: a.D0, D1: a.D1, D2: a.D2 },
+          level1: Object.values(a.baseCalc.methods)
+            .filter(r => state.includedMethods[r.id])
+            .map(r => ({ id: r.id, name: r.name, family: r.family, ranking: r.ranking, hasTie: r.hasTie, tieReason: r.tieReason, heuristic: !!r.heuristic })),
           survivors: a.survivors.map(s => ({ id: s.id, name: s.name, family: s.family, ranking: s.ranking })),
           discarded: a.discarded.map(d => ({ id: d.id, name: d.name, reason: d.tieReason })),
           level2: a.level2Methods.map(m => ({ name: m.displayName, ranking: m.ranking, hasTie: m.hasTie })),
